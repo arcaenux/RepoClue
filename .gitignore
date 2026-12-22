@@ -1,14 +1,23 @@
-﻿__pycache__/
-*.py[cod]
-*.egg-info/
-build/
-dist/
+# Virtual environments
 .venv/
 venv/
-.env
-.pytest_cache/
-.coverage
 
-# Personal/local-only notes (not part of the project)
-/LEARNED.md
-/docs/AGENT_INSTRUCTIONS.md
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Build output and packaging metadata
+build/
+dist/
+*.egg-info/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Secrets and local settings
+.env
+.env.*

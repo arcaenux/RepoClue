@@ -1,8 +1,16 @@
 """HTTP client for GitHub's public REST API."""
 
+from typing import Any
+
 import httpx
 
+from repoclue import __version__
+from repoclue.github.errors import NetworkError, error_for
+
 GITHUB_API_URL = "https://api.github.com"
+
+# GitHub rejects search text longer than this (qualifiers like language: not counted).
+MAX_QUERY_LENGTH = 256
 
 
 class GitHubClient:
@@ -12,6 +20,7 @@ class GitHubClient:
         headers = {
             "Accept": "application/vnd.github.v3+json",
             "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": f"repoclue/{__version__}",
         }
         if token:
             headers["Authorization"] = f"Bearer {token}"
@@ -22,6 +31,16 @@ class GitHubClient:
             headers=headers,
         )
 
+    def _get(self, path: str, params: dict[str, Any]) -> Any:
+        """GET a path and return its JSON, or raise a GitHubError."""
+        try:
+            response = self._client.get(path, params=params)
+        except httpx.RequestError as error:
+            raise NetworkError(str(error) or type(error).__name__) from error
+        if response.is_error:
+            raise error_for(response)
+        return response.json()
+
     def search_repositories(
         self,
         query: str,
@@ -31,9 +50,13 @@ class GitHubClient:
         limit: int = 10,
     ) -> dict:
         """Search public repositories and return GitHub's JSON response."""
-        if not query.strip():
-            raise ValueError("Search query cannot be empty")
-
+        query = query.strip()
+        if not query:
+            raise ValueError("Search query cannot be empty.")
+        if len(query) > MAX_QUERY_LENGTH:
+            raise ValueError(
+                f"Search text is {len(query)} characters; GitHub allows {MAX_QUERY_LENGTH}."
+            )
         if not 1 <= limit <= 100:
             raise ValueError("Limit must be between 1 and 100.")
 
@@ -42,17 +65,10 @@ class GitHubClient:
         if min_stars is not None:
             query += f" stars:>={min_stars}"
 
-        response = self._client.get(
-            "/search/repositories",
-            params={
-                "q": query,
-                "per_page": limit,
-                "sort": sort,
-                "order": "desc",
-            },
-        )
-        response.raise_for_status()
-        return response.json()
+        params: dict[str, Any] = {"q": query, "per_page": limit}
+        params["sort"] = sort
+        params["order"] = "desc"
+        return self._get("/search/repositories", params)
 
     def close(self) -> None:
         """Release the HTTP connection resources."""

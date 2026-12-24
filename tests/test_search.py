@@ -4,6 +4,7 @@ import respx
 
 from repoclue.display import format_results
 from repoclue.github.client import GitHubClient
+from repoclue.github.errors import RateLimitError
 
 
 @respx.mock
@@ -47,13 +48,12 @@ def test_search_empty_query():
 
 @respx.mock
 def test_rate_limit():
-    # Fake a 429 response — same pattern as before, just a different status code.
-    # Your code calls response.raise_for_status(), which turns any 4xx/5xx into
-    # an httpx.HTTPStatusError. We assert that exact exception is raised.
+    # A 429 always means "too many requests". The client turns it into
+    # RateLimitError, so cli.py never has to look at status codes.
     respx.get("https://api.github.com/search/repositories").mock(return_value=httpx.Response(429))
 
     with GitHubClient() as client:
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(RateLimitError):
             client.search_repositories("anything")
 
 

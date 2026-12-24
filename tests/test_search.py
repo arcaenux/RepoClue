@@ -79,3 +79,27 @@ def test_format_results(capsys):
     captured = capsys.readouterr()
     assert "alice/awesome-repo" in captured.out
     assert "https://github.com/alice/awesome-repo" in captured.out
+
+
+@respx.mock
+def test_default_sort_is_best_match():
+    route = respx.get("https://api.github.com/search/repositories").mock(
+        return_value=httpx.Response(200, json={"total_count": 0, "items": []})
+    )
+    with GitHubClient() as client:
+        client.search_repositories("web scraper")
+    params = route.calls.last.request.url.params
+    assert "sort" not in params
+    assert "order" not in params
+
+
+@respx.mock
+def test_sort_by_stars_when_asked():
+    route = respx.get("https://api.github.com/search/repositories").mock(
+        return_value=httpx.Response(200, json={"total_count": 0, "items": []})
+    )
+    with GitHubClient() as client:
+        client.search_repositories("web scraper", sort="stars")
+    params = route.calls.last.request.url.params
+    assert params["sort"] == "stars"
+    assert params["order"] == "desc"

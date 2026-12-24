@@ -1,11 +1,52 @@
 """Format and display repository search results."""
 
+import sys
+from typing import TextIO
 
-def format_results(result: dict) -> None:
-    """Print repository search results to the terminal."""
-    print(f"\nFound {result['total_count']} matching repositories.\n")
-    for repo in result["items"]:
-        print(f"{repo['full_name']}  ★ {repo['stargazers_count']}")
-        print(repo["description"] or "No description provided.")
-        print(repo["html_url"])
-        print()
+from repoclue.text import clean_text
+
+STAR = "★"
+
+
+def can_show(text: str, stream: TextIO) -> bool:
+    """True if `stream` can encode `text` (some Windows terminals cannot show ★)."""
+    encoding = getattr(stream, "encoding", None) or "ascii"
+    try:
+        text.encode(encoding)
+    except (UnicodeEncodeError, LookupError):
+        return False
+    return True
+
+
+def star_label(count: int, stream: TextIO) -> str:
+    """'★ 1,234' where the terminal supports it, otherwise '1,234 stars'."""
+    if can_show(STAR, stream):
+        return f"{STAR} {count:,}"
+    return f"{count:,} stars"
+
+
+def format_results(result: dict, out: TextIO | None = None) -> None:
+    """Print repository search results to the terminal.
+
+    Every value that comes from GitHub passes through clean_text() first,
+    because anyone can write a repository's name or description.
+    """
+    out = out or sys.stdout
+    items = result.get("items") or []
+    if not items:
+        print("No repositories matched. Try fewer words or remove a filter.", file=out)
+        return
+
+    total = result.get("total_count", len(items))
+    noun = "repository" if total == 1 else "repositories"
+    print(f"\nFound {total:,} matching {noun}. Showing {len(items)}.\n", file=out)
+    for repo in items:
+        name = clean_text(repo.get("full_name")) or "(unnamed)"
+        header = f"{name}  {star_label(repo.get('stargazers_count') or 0, out)}"
+        language = clean_text(repo.get("language"))
+        if language:
+            header += f"  ·  {language}" if can_show("·", out) else f"  -  {language}"
+        print(header, file=out)
+        print(clean_text(repo.get("description")) or "No description provided.", file=out)
+        print(clean_text(repo.get("html_url")), file=out)
+        print(file=out)

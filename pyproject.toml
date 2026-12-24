@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "repoclue"
 dynamic = ["version"]
-description = "Discover, evaluate, and organize public GitHub repositories from the command line."
+description = "Find GitHub repos worth your time, right from your terminal."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

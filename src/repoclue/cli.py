@@ -2,11 +2,20 @@
 
 import argparse
 import sys
-
-import httpx
+from datetime import UTC, datetime
+from typing import NoReturn
 
 from repoclue.display import format_results
+from repoclue.github.auth import GH_SOURCE, Token, find_token
 from repoclue.github.client import GitHubClient
+from repoclue.github.errors import (
+    AccessDeniedError,
+    APIError,
+    BadTokenError,
+    NetworkError,
+    RateLimitError,
+)
+from repoclue.text import clean_text
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -32,11 +41,52 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main() -> None:
-    args = parse_args()
+def fail(message: str) -> NoReturn:
+    """Print an error to stderr (not stdout) and exit with code 1."""
+    print(message, file=sys.stderr)
+    sys.exit(1)
+
+
+def describe_wait(reset_at: datetime | None, now: datetime) -> str:
+    """'Try again at 14:32 (in about 2 minutes).' in the user's local time."""
+    if reset_at is None:
+        return "Try again in a minute."
+    seconds = max(0, round((reset_at - now).total_seconds()))
+    if seconds < 60:
+        wait = f"{seconds} seconds"
+    else:
+        minutes = -(-seconds // 60)  # round up
+        wait = "1 minute" if minutes == 1 else f"{minutes} minutes"
+    clock = reset_at.astimezone().strftime("%H:%M")
+    return f"Try again at {clock} (in about {wait})."
+
+
+def rate_limit_message(error: RateLimitError, token: Token | None, now: datetime) -> str:
+    lines = ["GitHub's request limit was reached. " + describe_wait(error.reset_at, now)]
+    if token is None:
+        lines.append(
+            "Tip: with a GitHub token, searches go from 10 to 30 a minute and other "
+            "requests from 60 to 5,000 an hour. Set GH_TOKEN, or log in with `gh auth login`."
+        )
+    return "\n".join(lines)
+
+
+def bad_token_message(token: Token | None) -> str:
+    if token is None:  # Should not happen: GitHub only says 401 when a token was sent.
+        return "GitHub rejected the request as unauthorised."
+    if token.source == GH_SOURCE:
+        fix = "Run `gh auth login` again, or log out with `gh auth logout` to search without one."
+    else:
+        fix = f"Check that it has not expired, or unset {token.source} to search without one."
+    return f"GitHub rejected the token from {token.source}. {fix}"
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    token = find_token()
 
     try:
-        with GitHubClient() as client:
+        with GitHubClient(token=token.value if token else None) as client:
             result = client.search_repositories(
                 args.query,
                 language=args.language,
@@ -44,24 +94,20 @@ def main() -> None:
                 sort=args.sort,
                 limit=args.limit,
             )
-
-        format_results(result)
-
     except ValueError as error:
-        print(f"Error: {error}")
-        sys.exit(1)
+        fail(f"Error: {error}")
+    except RateLimitError as error:
+        fail(rate_limit_message(error, token, datetime.now(UTC)))
+    except BadTokenError:
+        fail(bad_token_message(token))
+    except AccessDeniedError as error:
+        fail(f"GitHub refused access: {clean_text(str(error))}")
+    except APIError as error:
+        fail(f"GitHub returned an error ({error.status}): {clean_text(str(error))}")
+    except NetworkError:
+        fail("Could not reach GitHub. Check your internet connection and try again.")
 
-    except httpx.HTTPStatusError as error:
-        if error.response.status_code in (403, 429):
-            print("GitHub API rate limit exceeded. Please try again later.")
-            sys.exit(1)
-        else:
-            status = error.response.status_code
-            print(f"GitHub API returned an error: {status} {error.response.reason_phrase}")
-            sys.exit(1)
-    except httpx.RequestError as error:
-        print(f"Could not reach GitHub. Check your internet connection: {error}")
-        sys.exit(1)
+    format_results(result)
 
 
 if __name__ == "__main__":

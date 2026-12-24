@@ -17,6 +17,10 @@ from repoclue.github.errors import (
 )
 from repoclue.text import clean_text
 
+# "best-match" is not a GitHub value: it means "send no sort" (GitHub's default).
+BEST_MATCH = "best-match"
+SORT_CHOICES = [BEST_MATCH, "stars", "forks", "updated"]
+
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -30,9 +34,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--sort",
-        choices=["stars", "forks", "updated"],
-        default="stars",
-        help="Sort results by (default: stars)",
+        choices=SORT_CHOICES,
+        default=BEST_MATCH,
+        help="How to order results (default: best-match, the most relevant first)",
     )
     parser.add_argument(
         "-l", "--limit", type=int, default=5, help="Max results to return (default: 5)"
@@ -91,7 +95,7 @@ def main(argv: list[str] | None = None) -> None:
                 args.query,
                 language=args.language,
                 min_stars=args.min_stars,
-                sort=args.sort,
+                sort=None if args.sort == BEST_MATCH else args.sort,
                 limit=args.limit,
             )
     except ValueError as error:

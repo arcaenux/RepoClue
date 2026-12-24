@@ -46,10 +46,14 @@ class GitHubClient:
         query: str,
         language: str | None = None,
         min_stars: int | None = None,
-        sort: str = "stars",
+        sort: str | None = None,
         limit: int = 10,
     ) -> dict:
-        """Search public repositories and return GitHub's JSON response."""
+        """Search public repositories and return GitHub's JSON response.
+
+        With no `sort`, GitHub ranks by best match (relevance). Sorting by stars
+        instead lets famous but unrelated repos push relevant ones down.
+        """
         query = query.strip()
         if not query:
             raise ValueError("Search query cannot be empty.")
@@ -66,8 +70,9 @@ class GitHubClient:
             query += f" stars:>={min_stars}"
 
         params: dict[str, Any] = {"q": query, "per_page": limit}
-        params["sort"] = sort
-        params["order"] = "desc"
+        if sort:
+            params["sort"] = sort
+            params["order"] = "desc"
         return self._get("/search/repositories", params)
 
     def close(self) -> None:

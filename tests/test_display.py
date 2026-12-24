@@ -59,3 +59,15 @@ def test_hostile_description_is_cleaned():
     text = output({"total_count": 1, "items": [repo]})
     assert "\x1b" not in text
     assert "nice repo" in text
+
+
+def test_cp1252_gets_plain_separator_not_middle_dot():
+    # cp1252 can encode "·", but Git Bash would show it as garbage.
+    text = output({"total_count": 1, "items": [REPO]}, encoding="cp1252")
+    assert "·" not in text
+    assert "1,234 stars  -  Python" in text
+
+
+def test_utf8_gets_symbols():
+    text = output({"total_count": 1, "items": [REPO]})
+    assert "★ 1,234  ·  Python" in text

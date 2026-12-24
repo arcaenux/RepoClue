@@ -1,10 +1,12 @@
 """Command-line entry point for RepoClue."""
 
 import argparse
+import os
 import sys
 from datetime import UTC, datetime
 from typing import NoReturn
 
+from repoclue import __version__
 from repoclue.cache import Cache, default_cache_dir
 from repoclue.display import format_results
 from repoclue.github.auth import GH_SOURCE, Token, find_token
@@ -23,32 +25,70 @@ BEST_MATCH = "best-match"
 SORT_CHOICES = [BEST_MATCH, "stars", "forks", "updated"]
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+# Words that start a command. Anything else as the first word is treated as a
+# search, so the old form `repoclue "web scraper"` keeps working. A command name
+# is added here only once that command exists, so searching for that word keeps
+# working until then. To search for a command's name, use `repoclue search NAME`.
+COMMANDS = ("search",)
+TOP_LEVEL_FLAGS = ("-h", "--help", "--version")
+
+SHORT_HELP = """\
+RepoClue: find GitHub repos worth your time, right from your terminal.
+
+Try:
+  repoclue search "web scraper"
+  repoclue search "static site generator" --language go
+  repoclue search "pdf parser" --min-stars 500 --sort stars
+
+More options: repoclue search --help
+"""
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="repoclue",
-        description="Search for public GitHub repositories from the command line.",
+        description="Find GitHub repos worth your time, right from your terminal.",
+        epilog='Tip: `repoclue "web scraper"` is short for `repoclue search "web scraper"`.',
     )
-    parser.add_argument("query", help="Search query (e.g., 'python web framework')")
-    parser.add_argument("--language", help="Filter by programming language (e.g., 'Python')")
-    parser.add_argument(
-        "--min-stars", type=int, help="Filter by minimum number of stars (e.g., 100)"
+    parser.add_argument("--version", action="version", version=f"repoclue {__version__}")
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND")
+
+    search = commands.add_parser(
+        "search",
+        help="search GitHub repositories by keywords",
+        description="Search public GitHub repositories. Most relevant results come first.",
     )
-    parser.add_argument(
+    search.add_argument(
+        "query", nargs="+", help="words to search for, e.g. web scraper (quotes optional)"
+    )
+    search.add_argument("--language", help="only repos in this language, e.g. python")
+    search.add_argument("--min-stars", type=int, help="only repos with at least this many stars")
+    search.add_argument(
         "--sort",
         choices=SORT_CHOICES,
         default=BEST_MATCH,
-        help="How to order results (default: best-match, the most relevant first)",
+        help="how to order results (default: best-match, the most relevant first)",
     )
-    parser.add_argument(
-        "-l", "--limit", type=int, default=5, help="Max results to return (default: 5)"
+    search.add_argument(
+        "-l", "--limit", type=int, default=5, help="how many results to show, 1-100 (default: 5)"
     )
-    parser.add_argument(
+    search.add_argument(
         "--refresh",
         action="store_true",
-        help="Ask GitHub again instead of using an answer saved in the last hour",
+        help="ask GitHub again instead of using an answer saved in the last hour",
     )
+    return parser
 
-    return parser.parse_args(argv)
+
+def normalize_argv(argv: list[str]) -> list[str]:
+    """Turn the old form `repoclue web scraper` into `repoclue search web scraper`."""
+    if argv and argv[0] not in COMMANDS and argv[0] not in TOP_LEVEL_FLAGS:
+        return ["search", *argv]
+    return argv
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    return build_parser().parse_args(normalize_argv(argv))
 
 
 def fail(message: str) -> NoReturn:
@@ -91,23 +131,29 @@ def bad_token_message(token: Token | None) -> str:
     return f"GitHub rejected the token from {token.source}. {fix}"
 
 
-def use_safe_output() -> None:
-    """Never crash on a character the terminal cannot show; print "?" instead.
+def use_safe_output(env: dict[str, str] | None = None) -> None:
+    """Make printing safe on every terminal.
 
-    Older Windows code pages (and output piped to a file) cannot encode every
-    character a repository description might contain, such as emoji.
+    1. Git Bash on Windows shows UTF-8, but Python cannot tell (its window is not
+       a Windows console), so Python picks the old Windows encoding (cp1252) and
+       non-English text comes out garbled or crashes. Git Bash sets MSYSTEM, so
+       there we switch to UTF-8. Real Windows consoles already use UTF-8.
+    2. Anywhere else a character cannot be encoded, print "?" instead of crashing.
     """
+    env = os.environ if env is None else env
+    in_git_bash = sys.platform == "win32" and bool(env.get("MSYSTEM"))
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
-        if reconfigure is not None:
+        if reconfigure is None:
+            continue
+        if in_git_bash and not stream.isatty():
+            reconfigure(encoding="utf-8", errors="replace")
+        else:
             reconfigure(errors="replace")
 
 
-def main(argv: list[str] | None = None) -> None:
-    use_safe_output()
-    args = parse_args(argv)
+def run_search(args: argparse.Namespace) -> None:
     token = find_token()
-
     try:
         with GitHubClient(
             token=token.value if token else None,
@@ -115,7 +161,7 @@ def main(argv: list[str] | None = None) -> None:
             refresh=args.refresh,
         ) as client:
             result = client.search_repositories(
-                args.query,
+                " ".join(args.query),
                 language=args.language,
                 min_stars=args.min_stars,
                 sort=None if args.sort == BEST_MATCH else args.sort,
@@ -135,6 +181,17 @@ def main(argv: list[str] | None = None) -> None:
         fail("Could not reach GitHub. Check your internet connection and try again.")
 
     format_results(result)
+
+
+def main(argv: list[str] | None = None) -> None:
+    use_safe_output()
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:
+        print(SHORT_HELP, end="")
+        return
+    args = parse_args(argv)
+    if args.command == "search":
+        run_search(args)
 
 
 if __name__ == "__main__":

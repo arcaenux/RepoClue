@@ -18,8 +18,8 @@ pip install -e ".[dev]"
 
 ## Checks
 
-Run these before every commit. GitHub runs the same checks on every push
-and pull request (see `.github/workflows/ci.yml`), on Ubuntu and Windows,
+Run these before every commit. GitHub runs the same checks on every pull
+request and every push to main (see `.github/workflows/ci.yml`), on Ubuntu and Windows,
 with Python 3.11 and 3.15.
 
 ```bash

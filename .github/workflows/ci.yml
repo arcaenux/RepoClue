@@ -1,9 +1,12 @@
-# Runs Ruff and the tests on every push and pull request.
+# Runs Ruff and the tests on every pull request and on every push to main.
 # A red cross on GitHub means something here failed; click it to see the log.
 name: CI
 
 on:
+  # Only main: a push to a branch with an open pull request would otherwise
+  # run every check twice (once for the push, once for the pull request).
   push:
+    branches: [main]
   pull_request:
 
 # Only read access is needed; this workflow never writes to the repo.

@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Running `repoclue` with no arguments shows short help with examples.
 - `--version`.
 - Each result now shows its language.
-- Tests and Ruff run on GitHub for every push and pull request, on Ubuntu and
+- Tests and Ruff run on GitHub for every pull request and push to main, on Ubuntu and
   Windows with Python 3.11 and 3.15.
 
 ### Changed

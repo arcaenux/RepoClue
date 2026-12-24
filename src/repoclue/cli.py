@@ -85,7 +85,20 @@ def bad_token_message(token: Token | None) -> str:
     return f"GitHub rejected the token from {token.source}. {fix}"
 
 
+def use_safe_output() -> None:
+    """Never crash on a character the terminal cannot show; print "?" instead.
+
+    Older Windows code pages (and output piped to a file) cannot encode every
+    character a repository description might contain, such as emoji.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="replace")
+
+
 def main(argv: list[str] | None = None) -> None:
+    use_safe_output()
     args = parse_args(argv)
     token = find_token()
 

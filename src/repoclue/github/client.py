@@ -4,25 +4,31 @@ import httpx
 
 GITHUB_API_URL = "https://api.github.com"
 
+
 class GitHubClient:
     """Make requests to GitHub's public API."""
-    def __init__(self, timeout: float = 10.0) -> None:
+
+    def __init__(self, timeout: float = 10.0, token: str | None = None) -> None:
+        headers = {
+            "Accept": "application/vnd.github.v3+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+
         self._client = httpx.Client(
             base_url=GITHUB_API_URL,
             timeout=timeout,
-            headers={
-                "Accept": "application/vnd.github.v3+json",
-                "X-GitHub-Api-Version": "2022-11-28",
-            },
+            headers=headers,
         )
 
     def search_repositories(
-            self,
-            query: str,
-            language: str | None = None,
-            min_stars: int  | None = None,
-            sort: str = "stars",
-            limit: int = 10,
+        self,
+        query: str,
+        language: str | None = None,
+        min_stars: int | None = None,
+        sort: str = "stars",
+        limit: int = 10,
     ) -> dict:
         """Search public repositories and return GitHub's JSON response."""
         if not query.strip():

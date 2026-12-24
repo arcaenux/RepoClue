@@ -28,14 +28,16 @@ Please open an issue before writing a large change, so we can agree on the appro
 2. Create a branch for your change:
 
    ```bash
-   git checkout -b my-change
+   git switch -c my-change
    ```
 
 3. Make your change. Add or update tests when behavior changes.
-4. Run the tests:
+4. Run the checks (GitHub runs them too on every pull request):
 
    ```bash
    pytest
+   ruff check .
+   ruff format --check .
    ```
 
 5. Commit with a clear message:

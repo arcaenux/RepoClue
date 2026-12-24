@@ -38,7 +38,7 @@ RepoClue: find GitHub repos worth your time, right from your terminal.
 Try:
   repoclue search "web scraper"
   repoclue search "static site generator" --language go
-  repoclue search "pdf parser" --min-stars 500 --sort stars
+  repoclue search "pdf parser" --language python --min-stars 500
 
 More options: repoclue search --help
 """

@@ -5,6 +5,7 @@ import sys
 from datetime import UTC, datetime
 from typing import NoReturn
 
+from repoclue.cache import Cache, default_cache_dir
 from repoclue.display import format_results
 from repoclue.github.auth import GH_SOURCE, Token, find_token
 from repoclue.github.client import GitHubClient
@@ -40,6 +41,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "-l", "--limit", type=int, default=5, help="Max results to return (default: 5)"
+    )
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Ask GitHub again instead of using an answer saved in the last hour",
     )
 
     return parser.parse_args(argv)
@@ -103,7 +109,11 @@ def main(argv: list[str] | None = None) -> None:
     token = find_token()
 
     try:
-        with GitHubClient(token=token.value if token else None) as client:
+        with GitHubClient(
+            token=token.value if token else None,
+            cache=Cache(default_cache_dir()),
+            refresh=args.refresh,
+        ) as client:
             result = client.search_repositories(
                 args.query,
                 language=args.language,

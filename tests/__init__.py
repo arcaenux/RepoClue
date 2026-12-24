@@ -1,1 +1,1 @@
-﻿"""Tests for RepoClue."""
+"""Tests for RepoClue."""

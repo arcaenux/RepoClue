@@ -1,5 +1,6 @@
 """Format and display repository search results."""
 
+
 def format_results(result: dict) -> None:
     """Print repository search results to the terminal."""
     print(f"\nFound {result['total_count']} matching repositories.\n")

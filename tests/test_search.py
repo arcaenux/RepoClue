@@ -1,8 +1,10 @@
-import respx
 import httpx
 import pytest
-from repoclue.github.client import GitHubClient
+import respx
+
 from repoclue.display import format_results
+from repoclue.github.client import GitHubClient
+
 
 @respx.mock
 def test_search_basic():
@@ -36,6 +38,7 @@ def test_search_qualifiers():
         assert "language%3Apython" in sent_url
         assert "stars%3A%3E%3D100" in sent_url
 
+
 def test_search_empty_query():
     with GitHubClient() as client:
         with pytest.raises(ValueError):
@@ -47,9 +50,7 @@ def test_rate_limit():
     # Fake a 429 response — same pattern as before, just a different status code.
     # Your code calls response.raise_for_status(), which turns any 4xx/5xx into
     # an httpx.HTTPStatusError. We assert that exact exception is raised.
-    respx.get("https://api.github.com/search/repositories").mock(
-        return_value=httpx.Response(429)
-    )
+    respx.get("https://api.github.com/search/repositories").mock(return_value=httpx.Response(429))
 
     with GitHubClient() as client:
         with pytest.raises(httpx.HTTPStatusError):

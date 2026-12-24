@@ -5,6 +5,7 @@ from typing import Any
 import httpx
 
 from repoclue import __version__
+from repoclue.cache import SEARCH_MAX_AGE, Cache, make_key
 from repoclue.github.errors import NetworkError, error_for
 
 GITHUB_API_URL = "https://api.github.com"
@@ -16,7 +17,16 @@ MAX_QUERY_LENGTH = 256
 class GitHubClient:
     """Make requests to GitHub's public API."""
 
-    def __init__(self, timeout: float = 10.0, token: str | None = None) -> None:
+    def __init__(
+        self,
+        timeout: float = 10.0,
+        token: str | None = None,
+        cache: Cache | None = None,
+        refresh: bool = False,
+    ) -> None:
+        """`cache` saves answers; `refresh=True` ignores saved ones but saves new ones."""
+        self._cache = cache
+        self._refresh = refresh
         headers = {
             "Accept": "application/vnd.github.v3+json",
             "X-GitHub-Api-Version": "2022-11-28",
@@ -31,15 +41,27 @@ class GitHubClient:
             headers=headers,
         )
 
-    def _get(self, path: str, params: dict[str, Any]) -> Any:
-        """GET a path and return its JSON, or raise a GitHubError."""
+    def _get(self, path: str, params: dict[str, Any], max_age: float) -> Any:
+        """GET a path and return its JSON, or raise a GitHubError.
+
+        A cached answer younger than `max_age` seconds is used instead of asking
+        GitHub. Errors are never cached, so a rate limit does not stick.
+        """
+        key = make_key(path, params)
+        if self._cache is not None and not self._refresh:
+            saved = self._cache.get(key, max_age)
+            if saved is not None:
+                return saved
         try:
             response = self._client.get(path, params=params)
         except httpx.RequestError as error:
             raise NetworkError(str(error) or type(error).__name__) from error
         if response.is_error:
             raise error_for(response)
-        return response.json()
+        data = response.json()
+        if self._cache is not None:
+            self._cache.set(key, data)
+        return data
 
     def search_repositories(
         self,
@@ -73,7 +95,7 @@ class GitHubClient:
         if sort:
             params["sort"] = sort
             params["order"] = "desc"
-        return self._get("/search/repositories", params)
+        return self._get("/search/repositories", params, max_age=SEARCH_MAX_AGE)
 
     def close(self) -> None:
         """Release the HTTP connection resources."""

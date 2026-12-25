@@ -1,49 +1,198 @@
-﻿"""Command-line entry point for RepoClue."""
+"""Command-line entry point for RepoClue."""
 
-import httpx
 import argparse
+import os
 import sys
+from datetime import UTC, datetime
+from typing import NoReturn
 
-from repoclue.github.client import GitHubClient
+from repoclue import __version__
+from repoclue.cache import Cache, default_cache_dir
 from repoclue.display import format_results
+from repoclue.github.auth import GH_SOURCE, Token, find_token
+from repoclue.github.client import GitHubClient
+from repoclue.github.errors import (
+    AccessDeniedError,
+    APIError,
+    BadTokenError,
+    NetworkError,
+    RateLimitError,
+)
+from repoclue.text import clean_text
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+# "best-match" is not a GitHub value: it means "send no sort" (GitHub's default).
+BEST_MATCH = "best-match"
+SORT_CHOICES = [BEST_MATCH, "stars", "forks", "updated"]
+
+
+# Words that start a command. Anything else as the first word is treated as a
+# search, so the old form `repoclue "web scraper"` keeps working. A command name
+# is added here only once that command exists, so searching for that word keeps
+# working until then. To search for a command's name, use `repoclue search NAME`.
+COMMANDS = ("search",)
+TOP_LEVEL_FLAGS = ("-h", "--help", "--version")
+
+SHORT_HELP = """\
+RepoClue: find GitHub repos worth your time, right from your terminal.
+
+Try:
+  repoclue search "web scraper"
+  repoclue search "static site generator" --language go
+  repoclue search "pdf parser" --language python --min-stars 500
+
+More options: repoclue search --help
+"""
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="repoclue",
-        description="Search for public GitHub repositories from the command line.",
+        description="Find GitHub repos worth your time, right from your terminal.",
+        epilog='Tip: `repoclue "web scraper"` is short for `repoclue search "web scraper"`.',
     )
-    parser.add_argument("query", help="Search query (e.g., 'python web framework')")
-    parser.add_argument("--language", help="Filter by programming language (e.g., 'Python')")
-    parser.add_argument("--min-stars", type=int, help="Filter by minimum number of stars (e.g., 100)")
-    parser.add_argument("--sort", choices=["stars", "forks", "updated"], default="stars", help="Sort results by (default: stars)")
-    parser.add_argument("-l", "--limit", type=int, default=5, help="Max results to return (default: 5)")
+    parser.add_argument("--version", action="version", version=f"repoclue {__version__}")
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND")
 
-    return parser.parse_args(argv)
+    search = commands.add_parser(
+        "search",
+        help="search GitHub repositories by keywords",
+        description="Search public GitHub repositories. Most relevant results come first.",
+    )
+    search.add_argument(
+        "query", nargs="+", help="words to search for, e.g. web scraper (quotes optional)"
+    )
+    search.add_argument("--language", help="only repos in this language, e.g. python")
+    search.add_argument("--min-stars", type=int, help="only repos with at least this many stars")
+    search.add_argument(
+        "--sort",
+        choices=SORT_CHOICES,
+        default=BEST_MATCH,
+        help="how to order results (default: best-match, the most relevant first)",
+    )
+    search.add_argument(
+        "-l", "--limit", type=int, default=5, help="how many results to show, 1-100 (default: 5)"
+    )
+    search.add_argument(
+        "--refresh",
+        action="store_true",
+        help="ask GitHub again instead of using an answer saved in the last hour",
+    )
+    return parser
 
 
-def main() -> None:
-    args = parse_args()
+def normalize_argv(argv: list[str]) -> list[str]:
+    """Turn the old form `repoclue web scraper` into `repoclue search web scraper`."""
+    if argv and argv[0] not in COMMANDS and argv[0] not in TOP_LEVEL_FLAGS:
+        return ["search", *argv]
+    return argv
 
-    try:
-        with GitHubClient() as client:
-            result = client.search_repositories(args.query, language=args.language, min_stars=args.min_stars, sort=args.sort, limit=args.limit)
-        
-        format_results(result)
 
-    except ValueError as error:
-        print(f"Error: {error}")
-        sys.exit(1)
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    return build_parser().parse_args(normalize_argv(argv))
 
-    except httpx.HTTPStatusError as error:
-        if error.response.status_code in (403, 429):
-            print("GitHub API rate limit exceeded. Please try again later.")
-            sys.exit(1)
+
+def fail(message: str) -> NoReturn:
+    """Print an error to stderr (not stdout) and exit with code 1."""
+    print(message, file=sys.stderr)
+    sys.exit(1)
+
+
+def describe_wait(reset_at: datetime | None, now: datetime) -> str:
+    """'Try again at 14:32 (in about 2 minutes).' in the user's local time."""
+    if reset_at is None:
+        return "Try again in a minute."
+    seconds = max(0, round((reset_at - now).total_seconds()))
+    if seconds < 60:
+        wait = f"{seconds} seconds"
+    else:
+        minutes = -(-seconds // 60)  # round up
+        wait = "1 minute" if minutes == 1 else f"{minutes} minutes"
+    clock = reset_at.astimezone().strftime("%H:%M")
+    return f"Try again at {clock} (in about {wait})."
+
+
+def rate_limit_message(error: RateLimitError, token: Token | None, now: datetime) -> str:
+    lines = ["GitHub's request limit was reached. " + describe_wait(error.reset_at, now)]
+    if token is None:
+        lines.append(
+            "Tip: with a GitHub token, searches go from 10 to 30 a minute and other "
+            "requests from 60 to 5,000 an hour. Set GH_TOKEN, or log in with `gh auth login`."
+        )
+    return "\n".join(lines)
+
+
+def bad_token_message(token: Token | None) -> str:
+    if token is None:  # Should not happen: GitHub only says 401 when a token was sent.
+        return "GitHub rejected the request as unauthorised."
+    if token.source == GH_SOURCE:
+        fix = "Run `gh auth login` again, or log out with `gh auth logout` to search without one."
+    else:
+        fix = f"Check that it has not expired, or unset {token.source} to search without one."
+    return f"GitHub rejected the token from {token.source}. {fix}"
+
+
+def use_safe_output(env: dict[str, str] | None = None) -> None:
+    """Make printing safe on every terminal.
+
+    1. Git Bash on Windows shows UTF-8, but Python cannot tell (its window is not
+       a Windows console), so Python picks the old Windows encoding (cp1252) and
+       non-English text comes out garbled or crashes. Git Bash sets MSYSTEM, so
+       there we switch to UTF-8. Real Windows consoles already use UTF-8.
+    2. Anywhere else a character cannot be encoded, print "?" instead of crashing.
+    """
+    env = os.environ if env is None else env
+    in_git_bash = sys.platform == "win32" and bool(env.get("MSYSTEM"))
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        if in_git_bash and not stream.isatty():
+            reconfigure(encoding="utf-8", errors="replace")
         else:
-            print(f"GitHub API returned an error: {error.response.status_code} {error.response.reason_phrase}")
-            sys.exit(1)
-    except httpx.RequestError as error:
-        print(f"Could not reach GitHub. Check your internet connection: {error}")
-        sys.exit(1)
+            reconfigure(errors="replace")
+
+
+def run_search(args: argparse.Namespace) -> None:
+    token = find_token()
+    try:
+        with GitHubClient(
+            token=token.value if token else None,
+            cache=Cache(default_cache_dir()),
+            refresh=args.refresh,
+        ) as client:
+            result = client.search_repositories(
+                " ".join(args.query),
+                language=args.language,
+                min_stars=args.min_stars,
+                sort=None if args.sort == BEST_MATCH else args.sort,
+                limit=args.limit,
+            )
+    except ValueError as error:
+        fail(f"Error: {error}")
+    except RateLimitError as error:
+        fail(rate_limit_message(error, token, datetime.now(UTC)))
+    except BadTokenError:
+        fail(bad_token_message(token))
+    except AccessDeniedError as error:
+        fail(f"GitHub refused access: {clean_text(str(error))}")
+    except APIError as error:
+        fail(f"GitHub returned an error ({error.status}): {clean_text(str(error))}")
+    except NetworkError:
+        fail("Could not reach GitHub. Check your internet connection and try again.")
+
+    format_results(result)
+
+
+def main(argv: list[str] | None = None) -> None:
+    use_safe_output()
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:
+        print(SHORT_HELP, end="")
+        return
+    args = parse_args(argv)
+    if args.command == "search":
+        run_search(args)
+
 
 if __name__ == "__main__":
     main()

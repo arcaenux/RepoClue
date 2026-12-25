@@ -2,56 +2,66 @@
 
 ## Setup
 
-**Requirements:** Python 3.11 or newer, Git.
+You need Python 3.11 or newer and Git.
 
 ```bash
 git clone https://github.com/arcaenux/RepoClue.git
 cd RepoClue
 python -m venv .venv
-source .venv/Scripts/activate   # Windows Git Bash
+source .venv/Scripts/activate   # Windows (Git Bash)
 # source .venv/bin/activate     # macOS / Linux
 pip install -e ".[dev]"
 ```
 
-The `.[dev]` part installs the project itself plus the development tools
-(pytest and respx).
+`-e` (editable) means your changes to `src/` take effect without reinstalling.
+`.[dev]` adds the development tools: pytest, respx and Ruff.
 
-## Running tests
+## Checks
 
-```bash
-pytest
-```
-
-Tests live in `tests/test_search.py`. They use `respx` to fake HTTP
-responses, so no internet connection is required and no real GitHub
-requests are made.
-
-## Making changes
-
-1. Make your edits in `src/repoclue/`.
-2. Run `pytest` to check nothing broke.
-3. Stage and commit your changes:
+Run these before every commit. GitHub runs the same checks on every pull
+request and every push to main (see `.github/workflows/ci.yml`), on Ubuntu and Windows,
+with Python 3.11 and 3.15.
 
 ```bash
-git add <file>
-git commit -m "short description of what changed and why"
+pytest                 # the tests
+ruff check .           # mistakes and import order
+ruff format --check .  # formatting (run `ruff format .` to fix it)
 ```
 
-4. Push to your branch:
+Tests never use the real internet. `respx` fakes GitHub's answers, and
+`tests/conftest.py` hides real tokens, the real `gh` CLI and the real
+cache from every test.
 
-```bash
-git push
+## Project layout
+
+```
+src/repoclue/
+├── __init__.py       # version number
+├── cli.py            # commands, options and error messages
+├── display.py        # prints results; only displays
+├── text.py           # makes text from GitHub safe for the terminal
+├── cache.py          # saves GitHub answers on disk for an hour
+└── github/
+    ├── client.py     # the only code that talks to GitHub
+    ├── auth.py       # finds a token in GH_TOKEN, GITHUB_TOKEN or gh
+    └── errors.py     # turns failed responses into clear errors
+tests/                # one test file per module, plus test_cli.py end to end
+docs/                 # usage, architecture and this guide
 ```
 
-## Checking what changed before committing
+See [architecture.md](architecture.md) for how a search flows through these files.
 
-```bash
-git diff          # shows uncommitted changes line by line
-git status        # shows which files are modified or untracked
-git log --oneline # shows recent commit history
-```
+## Ground rules
 
-## Project structure
+- `github/` talks to GitHub; display code only displays.
+- Text from GitHub is untrusted: pass it through `clean_text()` before printing.
+- Never print, log or save a token. The `Token` type hides its value from `repr`.
+- Logic that needs no internet goes in plain functions so it is easy to test.
 
-See [architecture.md](architecture.md) for a full breakdown of which
-file is responsible for what.
+## Making a change
+
+1. Create a branch: `git switch -c short-description`
+2. Make the change and add tests for it.
+3. Run the checks above.
+4. Commit with a message that says what changed and why.
+5. Push the branch and open a pull request against `main`.

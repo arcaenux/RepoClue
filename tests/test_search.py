@@ -1,8 +1,11 @@
-import respx
 import httpx
 import pytest
-from repoclue.github.client import GitHubClient
+import respx
+
 from repoclue.display import format_results
+from repoclue.github.client import GitHubClient
+from repoclue.github.errors import RateLimitError
+
 
 @respx.mock
 def test_search_basic():
@@ -36,6 +39,7 @@ def test_search_qualifiers():
         assert "language%3Apython" in sent_url
         assert "stars%3A%3E%3D100" in sent_url
 
+
 def test_search_empty_query():
     with GitHubClient() as client:
         with pytest.raises(ValueError):
@@ -44,15 +48,12 @@ def test_search_empty_query():
 
 @respx.mock
 def test_rate_limit():
-    # Fake a 429 response — same pattern as before, just a different status code.
-    # Your code calls response.raise_for_status(), which turns any 4xx/5xx into
-    # an httpx.HTTPStatusError. We assert that exact exception is raised.
-    respx.get("https://api.github.com/search/repositories").mock(
-        return_value=httpx.Response(429)
-    )
+    # A 429 always means "too many requests". The client turns it into
+    # RateLimitError, so cli.py never has to look at status codes.
+    respx.get("https://api.github.com/search/repositories").mock(return_value=httpx.Response(429))
 
     with GitHubClient() as client:
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(RateLimitError):
             client.search_repositories("anything")
 
 
@@ -78,3 +79,27 @@ def test_format_results(capsys):
     captured = capsys.readouterr()
     assert "alice/awesome-repo" in captured.out
     assert "https://github.com/alice/awesome-repo" in captured.out
+
+
+@respx.mock
+def test_default_sort_is_best_match():
+    route = respx.get("https://api.github.com/search/repositories").mock(
+        return_value=httpx.Response(200, json={"total_count": 0, "items": []})
+    )
+    with GitHubClient() as client:
+        client.search_repositories("web scraper")
+    params = route.calls.last.request.url.params
+    assert "sort" not in params
+    assert "order" not in params
+
+
+@respx.mock
+def test_sort_by_stars_when_asked():
+    route = respx.get("https://api.github.com/search/repositories").mock(
+        return_value=httpx.Response(200, json={"total_count": 0, "items": []})
+    )
+    with GitHubClient() as client:
+        client.search_repositories("web scraper", sort="stars")
+    params = route.calls.last.request.url.params
+    assert params["sort"] == "stars"
+    assert params["order"] == "desc"

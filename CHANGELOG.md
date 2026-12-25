@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `repoclue search QUERY` command. The old form, `repoclue QUERY`, still works.
+- `--refresh` to ignore saved answers. Search answers are now saved for one hour,
+  so repeated searches are instant, work offline and spare GitHub's limits.
+- Optional GitHub token support, found in `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`.
+- Running `repoclue` with no arguments shows short help with examples.
+- `--version`.
+- Each result now shows its language.
+- Tests and Ruff run on GitHub for every pull request and push to main, on Ubuntu and
+  Windows with Python 3.11 and 3.15.
+
+### Changed
+
+- Results are ranked by relevance (`--sort best-match`) by default instead of by stars.
+- Search words no longer need quotes: `repoclue search web scraper` works.
+- Error messages are clearer and go to stderr instead of stdout.
+
+### Fixed
+
+- A 403 that is not a rate limit is no longer reported as one.
+- Rate limit messages now say when to try again.
+- Text from GitHub is cleaned of terminal control characters before display.
+- No crash or garbled text on Windows terminals that cannot show `★`, or in Git Bash.
+- Removed hidden byte-order marks from three source files.
+
 ## [0.1.0] - 2026-11-17
 
 ### Added

@@ -5,12 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "repoclue"
 dynamic = ["version"]
-description = "Discover, evaluate, and organize public GitHub repositories from the command line."
+description = "Find GitHub repos worth your time, right from your terminal."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 dependencies = [
     "httpx>=0.27,<1.0",
+    "platformdirs>=4",
 ]
 
 [project.scripts]
@@ -23,7 +24,16 @@ where = ["src"]
 version = {attr = "repoclue.__version__"}
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "respx>=0.21"]
+dev = ["pytest>=8", "respx>=0.21", "ruff>=0.15"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# E/W: style errors, F: real mistakes (unused names, undefined names),
+# I: import order, B: likely bugs, UP: modern syntax for Python 3.11+.
+select = ["E", "W", "F", "I", "B", "UP"]

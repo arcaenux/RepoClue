@@ -1,8 +1,12 @@
-"""Format and display repository search results."""
+"""Show search results and repo reports in the terminal."""
 
+import shutil
 import sys
+import textwrap
+from datetime import UTC, datetime
 from typing import TextIO
 
+from repoclue.repo_report import ACTIVE, ARCHIVED, NOT_STATED, QUIET, RepoReport
 from repoclue.text import clean_text
 
 STAR = "★"
@@ -51,3 +55,143 @@ def format_results(result: dict, out: TextIO | None = None) -> None:
         print(clean_text(repo.get("description")) or "No description provided.", file=out)
         print(clean_text(repo.get("html_url")), file=out)
         print(file=out)
+
+
+# --- inspect -----------------------------------------------------------------
+
+LABEL_WIDTH = 15  # "Who is it for" plus two spaces
+MAX_WIDTH = 100
+SUMMARY_LIMIT = 400  # characters of README text to show
+AUDIENCE_LIMIT = 250
+
+
+def shorten(text: str, limit: int, out: TextIO) -> str:
+    """Cut `text` at a word boundary near `limit`, marking the cut."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0].rstrip(",;:-")
+    return cut + ("…" if supports_unicode(out) else "...")
+
+
+def describe_age(then: datetime, now: datetime) -> str:
+    """'today', 'yesterday', '5 days ago', '3 months ago', '2 years ago'."""
+    days = (now - then).days
+    if days <= 0:
+        return "today"
+    if days == 1:
+        return "yesterday"
+    if days < 60:
+        return f"{days} days ago"
+    if days < 730:
+        return f"{days // 30} months ago"
+    return f"{days // 365} years ago"
+
+
+def _when(moment: datetime, now: datetime) -> str:
+    return f"{describe_age(moment, now)} ({moment:%Y-%m-%d})"
+
+
+def what_it_is(report: RepoReport, out: TextIO) -> list[str]:
+    parts = [clean_text(report.description), clean_text(report.summary)]
+    parts = [p for p in parts if p]
+    if not parts:
+        return [f"{NOT_STATED}: it has no description and no README text."]
+    if len(parts) == 2:
+        parts[1] = shorten(parts[1], SUMMARY_LIMIT, out)
+    return parts
+
+
+def who_it_is_for(report: RepoReport, out: TextIO) -> list[str]:
+    lines = []
+    audience = clean_text(report.audience)
+    if audience:
+        lines.append(f'Its README says: "{shorten(audience, AUDIENCE_LIMIT, out)}"')
+    if report.audience_topics:
+        groups = ", ".join(clean_text(t) for t in report.audience_topics)
+        lines.append(f"Its topics mention: {groups}")
+    return lines or [NOT_STATED]
+
+
+def is_it_alive(report: RepoReport, now: datetime) -> list[str]:
+    label = report.activity(now)
+    push = f"last push {_when(report.pushed_at, now)}" if report.pushed_at else "no pushes"
+    if label == ARCHIVED:
+        first = f"{ARCHIVED}: the owner made it read-only. {push.capitalize()}."
+    elif label == QUIET:
+        first = f"{QUIET}: {push}. It may simply be finished."
+    else:
+        first = f"{ACTIVE}: {push}."
+    release = report.latest_release
+    if release is None:
+        second = "No releases published."
+    else:
+        tag = clean_text(release.tag)
+        second = f"Latest release {tag}"
+        second += f", {_when(release.published_at, now)}." if release.published_at else "."
+    return [first, second]
+
+
+def can_i_use_it(report: RepoReport) -> list[str]:
+    if report.license_id and report.license_id != "NOASSERTION":
+        return [clean_text(report.license_id)]
+    if report.license_id == "NOASSERTION":
+        return [
+            "It has a licence file, but GitHub could not tell which licence it is. "
+            "Read it before using the code."
+        ]
+    return [
+        "Warning: no licence found. Without one, the owner keeps all rights, so you "
+        "may not copy, change or share the code without asking."
+    ]
+
+
+def how_to_start(report: RepoReport) -> list[str]:
+    command = clean_text(report.install)
+    if command:
+        return [command, "(from its README; RepoClue never runs it)"]
+    if not report.has_readme:
+        return ["It has no README, so there are no steps to follow."]
+    return ["Its README shows no install command."]
+
+
+def _block(label: str, lines: list[str], width: int) -> list[str]:
+    """Wrap each line under a label column: 'Label          text...'."""
+    result = []
+    for index, line in enumerate(lines):
+        first = label.ljust(LABEL_WIDTH) if index == 0 else " " * LABEL_WIDTH
+        result.append(
+            textwrap.fill(
+                line, width=width, initial_indent=first, subsequent_indent=" " * LABEL_WIDTH
+            )
+        )
+    return result
+
+
+def format_report(
+    report: RepoReport,
+    out: TextIO | None = None,
+    now: datetime | None = None,
+    width: int | None = None,
+) -> None:
+    """Print a RepoReport as five plain answers. Every GitHub value is cleaned."""
+    out = out or sys.stdout
+    now = now or datetime.now(UTC)
+    if width is None:
+        width = min(shutil.get_terminal_size().columns, MAX_WIDTH)
+    width = max(width, LABEL_WIDTH + 30)
+
+    header = f"{clean_text(report.full_name)}  {star_label(report.stars, out)}"
+    language = clean_text(report.language)
+    if language:
+        header += f"  ·  {language}" if supports_unicode(out) else f"  -  {language}"
+    lines = ["", header, clean_text(report.url)]
+    if report.fork_of:
+        lines.append(f"A fork of {clean_text(report.fork_of)}")
+    lines.append("")
+    lines += _block("What is it", what_it_is(report, out), width)
+    lines += _block("Who is it for", who_it_is_for(report, out), width)
+    lines += _block("Is it alive", is_it_alive(report, now), width)
+    lines += _block("Can I use it", can_i_use_it(report), width)
+    lines += _block("How to start", how_to_start(report), width)
+    print("\n".join(lines), file=out)
+    print(file=out)

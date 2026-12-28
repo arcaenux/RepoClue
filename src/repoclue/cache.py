@@ -21,6 +21,7 @@ import platformdirs
 
 # How long a saved answer stays fresh, in seconds.
 SEARCH_MAX_AGE = 60 * 60  # 1 hour
+REPO_MAX_AGE = 60 * 60  # 1 hour, for one repo's details, README and latest release
 
 
 def default_cache_dir() -> Path:

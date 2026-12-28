@@ -1,7 +1,8 @@
 # RepoClue
 
 Find GitHub repos worth your time, right from your terminal. Today RepoClue
-searches GitHub and shows the most relevant repositories first.
+searches GitHub, shows the most relevant repositories first, and explains any
+repo at a glance.
 
 ```
 $ repoclue search "static site generator" --language go --limit 3
@@ -48,6 +49,30 @@ repoclue search "pdf parser" --language python --min-stars 500
 Run `repoclue search --help` for every option, or see [docs/usage.md](docs/usage.md).
 The older short form, `repoclue "web scraper"`, still works.
 
+Found something? Ask what it is, who it is for, whether it is alive, whether
+you may use it and how to start:
+
+```
+$ repoclue inspect psf/requests
+
+psf/requests  ★ 55,047  ·  Python
+https://github.com/psf/requests
+
+What is it     A simple, yet elegant, HTTP library.
+               Requests allows you to send HTTP/1.1 requests extremely easily.
+               There’s no need to manually add query strings to your URLs, or to
+               form-encode your PUT & POST data — but nowadays, just use the
+               json method!
+Who is it for  Not stated
+Is it alive    Active: last push yesterday (2026-12-26).
+               Latest release v2.34.2, 7 months ago (2026-05-14).
+Can I use it   Apache-2.0
+How to start   python -m pip install requests
+               (from its README; RepoClue never runs it)
+```
+
+A full link works too: `repoclue inspect https://github.com/psf/requests`.
+
 ## Using a GitHub token (optional)
 
 RepoClue works without an account. A token raises GitHub's limits from
@@ -65,7 +90,6 @@ or saves your token.
 
 Not built yet:
 
-- `repoclue inspect owner/name`: explain one repository at a glance
 - `repoclue match .`: point RepoClue at your project and find repos that can help it
 - `repoclue browse TOPIC`: full-screen browsing with previews
 - `repoclue trending`: repos taking off between two dates

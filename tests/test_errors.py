@@ -7,6 +7,7 @@ from repoclue.github.errors import (
     AccessDeniedError,
     APIError,
     BadTokenError,
+    NotFoundError,
     RateLimitError,
     error_for,
 )
@@ -57,7 +58,12 @@ def test_401_is_a_bad_token():
     assert isinstance(error, BadTokenError)
 
 
-@pytest.mark.parametrize("status", [404, 422, 500, 503])
+def test_404_means_not_found():
+    # Its own type, so a missing repo gets a clear message instead of "error 404".
+    assert isinstance(error_for(response(404, json={"message": "Not Found"}), NOW), NotFoundError)
+
+
+@pytest.mark.parametrize("status", [422, 500, 503])
 def test_other_errors_keep_their_status(status):
     error = error_for(response(status, json={"message": "nope"}), NOW)
     assert isinstance(error, APIError)

@@ -3,12 +3,14 @@
 import argparse
 import os
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from typing import NoReturn
 
 from repoclue import __version__
 from repoclue.cache import Cache, default_cache_dir
-from repoclue.display import format_results
+from repoclue.display import format_report, format_results
 from repoclue.github.auth import GH_SOURCE, Token, find_token
 from repoclue.github.client import GitHubClient
 from repoclue.github.errors import (
@@ -16,8 +18,10 @@ from repoclue.github.errors import (
     APIError,
     BadTokenError,
     NetworkError,
+    NotFoundError,
     RateLimitError,
 )
+from repoclue.repo_report import build_report, parse_repo
 from repoclue.text import clean_text
 
 # "best-match" is not a GitHub value: it means "send no sort" (GitHub's default).
@@ -29,7 +33,7 @@ SORT_CHOICES = [BEST_MATCH, "stars", "forks", "updated"]
 # search, so the old form `repoclue "web scraper"` keeps working. A command name
 # is added here only once that command exists, so searching for that word keeps
 # working until then. To search for a command's name, use `repoclue search NAME`.
-COMMANDS = ("search",)
+COMMANDS = ("search", "inspect")
 TOP_LEVEL_FLAGS = ("-h", "--help", "--version")
 
 SHORT_HELP = """\
@@ -39,8 +43,9 @@ Try:
   repoclue search "web scraper"
   repoclue search "static site generator" --language go
   repoclue search "pdf parser" --language python --min-stars 500
+  repoclue inspect psf/requests
 
-More options: repoclue search --help
+More options: repoclue search --help, repoclue inspect --help
 """
 
 
@@ -73,6 +78,23 @@ def build_parser() -> argparse.ArgumentParser:
         "-l", "--limit", type=int, default=5, help="how many results to show, 1-100 (default: 5)"
     )
     search.add_argument(
+        "--refresh",
+        action="store_true",
+        help="ask GitHub again instead of using an answer saved in the last hour",
+    )
+
+    inspect = commands.add_parser(
+        "inspect",
+        help="explain one repo: what it is, who it is for, if it is alive",
+        description=(
+            "Explain one GitHub repo at a glance: what it is, who it is for, "
+            "whether it is alive, its licence and how to start."
+        ),
+    )
+    inspect.add_argument(
+        "repo", help="owner/name, e.g. psf/requests, or a link like https://github.com/psf/requests"
+    )
+    inspect.add_argument(
         "--refresh",
         action="store_true",
         help="ask GitHub again instead of using an answer saved in the last hour",
@@ -152,21 +174,11 @@ def use_safe_output(env: dict[str, str] | None = None) -> None:
             reconfigure(errors="replace")
 
 
-def run_search(args: argparse.Namespace) -> None:
-    token = find_token()
+@contextmanager
+def explain_errors(token: Token | None) -> Iterator[None]:
+    """Turn any problem inside the `with` block into a clear message and exit 1."""
     try:
-        with GitHubClient(
-            token=token.value if token else None,
-            cache=Cache(default_cache_dir()),
-            refresh=args.refresh,
-        ) as client:
-            result = client.search_repositories(
-                " ".join(args.query),
-                language=args.language,
-                min_stars=args.min_stars,
-                sort=None if args.sort == BEST_MATCH else args.sort,
-                limit=args.limit,
-            )
+        yield
     except ValueError as error:
         fail(f"Error: {error}")
     except RateLimitError as error:
@@ -180,7 +192,51 @@ def run_search(args: argparse.Namespace) -> None:
     except NetworkError:
         fail("Could not reach GitHub. Check your internet connection and try again.")
 
+
+def make_client(token: Token | None, refresh: bool) -> GitHubClient:
+    return GitHubClient(
+        token=token.value if token else None,
+        cache=Cache(default_cache_dir()),
+        refresh=refresh,
+    )
+
+
+def run_search(args: argparse.Namespace) -> None:
+    token = find_token()
+    with explain_errors(token), make_client(token, args.refresh) as client:
+        result = client.search_repositories(
+            " ".join(args.query),
+            language=args.language,
+            min_stars=args.min_stars,
+            sort=None if args.sort == BEST_MATCH else args.sort,
+            limit=args.limit,
+        )
     format_results(result)
+
+
+def not_found_message(owner: str, name: str, token: Token | None) -> str:
+    message = f"There is no public repo called {owner}/{name} on GitHub. Check the spelling."
+    if token is None:
+        message += " If it is private, set GH_TOKEN to a token that can see it."
+    return message
+
+
+def run_inspect(args: argparse.Namespace) -> None:
+    with explain_errors(None):
+        owner, name = parse_repo(args.repo)  # checked before anything is sent
+    token = find_token()
+    with explain_errors(token), make_client(token, args.refresh) as client:
+        try:
+            repo = client.get_repository(owner, name)
+        except NotFoundError:
+            fail(not_found_message(owner, name, token))
+        # A renamed repo is answered under its new name; ask for the rest by that.
+        # It goes through the same check as typed input before it is used in a URL.
+        with suppress(ValueError):
+            owner, name = parse_repo(str(repo.get("full_name") or ""))
+        readme = client.get_readme(owner, name)
+        release = client.get_latest_release(owner, name)
+    format_report(build_report(repo, readme, release))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -192,6 +248,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     if args.command == "search":
         run_search(args)
+    elif args.command == "inspect":
+        run_inspect(args)
 
 
 if __name__ == "__main__":

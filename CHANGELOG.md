@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `repoclue inspect REPO` explains one repo at a glance: what it is, who it is for,
+  whether it is alive, its licence and how to start. Takes `owner/name` or a GitHub link.
 - `repoclue search QUERY` command. The old form, `repoclue QUERY`, still works.
 - `--refresh` to ignore saved answers. Search answers are now saved for one hour,
   so repeated searches are instant, work offline and spare GitHub's limits.

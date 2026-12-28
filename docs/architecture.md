@@ -9,8 +9,13 @@ how results are laid out.
 **`github/`** owns everything about GitHub. `client.py` is the only code
 that sends requests. `auth.py` finds a token. `errors.py` turns failed
 responses into specific errors (`RateLimitError`, `BadTokenError`,
-`AccessDeniedError`, `NetworkError`, `APIError`), so the rest of RepoClue
+`AccessDeniedError`, `NotFoundError`, `NetworkError`, `APIError`), so the rest of RepoClue
 never looks at status codes or headers.
+
+**`repo_report.py`** explains one repo. It reads a repo name or link,
+pulls the useful parts out of a README, and packs every answer into a
+`RepoReport`: plain facts with no printing, so `match` and the full-screen
+view can reuse it later. It needs no internet.
 
 **`display.py`** owns presentation. It turns GitHub's answer into readable
 lines and picks plain symbols on terminals that cannot show `★`.
@@ -39,6 +44,24 @@ cli.py                          on an error: print a clear message to
                                 stderr and exit with code 1
 ```
 
+## How an inspect flows
+
+```
+repoclue inspect https://github.com/psf/requests
+
+repo_report.py parse_repo()     link or owner/name -> ("psf", "requests");
+                                anything else stops here, nothing is sent
+cli.py       run_inspect()      find_token()
+client.py    get_repository()   GET /repos/psf/requests (follows renames);
+                                404 -> "no public repo called ..."
+client.py    get_readme()       GET /repos/.../readme, decoded; 404 -> None
+client.py    get_latest_release() GET /repos/.../releases/latest; 404 -> None
+                                (each answer, including a 404, cached an hour)
+repo_report.py build_report()   summary, audience, install command, licence,
+                                activity -> RepoReport
+display.py   format_report()    clean every value, wrap under five labels
+```
+
 ## Decisions
 
 - **Best match by default.** Without a `sort`, GitHub ranks by relevance.
@@ -50,6 +73,12 @@ cli.py                          on an error: print a clear message to
   for everyone, and the token must never be written to disk.
 - **A rejected token stops the search** with a message naming where the
   token came from. Silently continuing without it would hide the problem.
+- **`inspect` only reports what the repo says.** "Who is it for" needs a
+  README sentence that names a group of people; an install command must
+  name the project (a README's `apt install libgtk-3-0` installs build
+  tools, not the project). Otherwise RepoClue says so instead of guessing.
+- **Quiet is not dead.** A repo not pushed to in 6 months is `Quiet`, with
+  its real dates, because a small finished tool needs no changes.
 - **Git Bash on Windows** shows UTF-8, but Python cannot detect that, so
   `cli.py` switches output to UTF-8 when `MSYSTEM` is set.
 

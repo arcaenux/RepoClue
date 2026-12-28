@@ -173,6 +173,7 @@ _UNDERLINE = re.compile(r"^\s*([=\-~^*+#\"'`:.])\1{2,}\s*$")  # === or --- under
 _LIST_ITEM = re.compile(r"^\s*([-*+]|\d+[.)])\s+")
 _TABLE_ROW = re.compile(r"^\s*\|.*\|\s*$")  # starts and ends with |, unlike "|badge| text"
 _LINK_DEFINITION = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*\S")
+_TABLE_DIVIDER = re.compile(r"^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*:?-*:?\s*\|?\s*$")  # |---|---|
 _RST_DIRECTIVE = re.compile(r"^\.\.\s")  # .. image::, .. code-block::, .. _label:
 
 # Inline Markdown, HTML and reStructuredText, removed or reduced to their text.
@@ -269,6 +270,44 @@ def prose_paragraphs(readme: str) -> list[str]:
         current.append(cleaned)
     finish()
     return paragraphs
+
+
+def plain_text(readme: str) -> str:
+    """All of a README's words as one line, headings and lists included.
+
+    Unlike prose_paragraphs(), this keeps "- OCR for scanned files" and "## Voice
+    control": a list of features is where a README says most about what a
+    project does. Code blocks, HTML, badges and links' addresses are still removed.
+    """
+    text = _HTML_COMMENT.sub("", readme.replace("\r\n", "\n").replace("\r", "\n"))
+    text = _HTML_TAG.sub("", _HIDDEN_BLOCK.sub("", text))
+    words: list[str] = []
+    in_fence = False
+    in_directive = False
+    for line in text.split("\n"):
+        if _FENCE.match(line):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if in_directive:
+            if not line.strip() or line[:1] in " \t":
+                continue  # the directive's indented options or code block
+            in_directive = False
+        if _RST_DIRECTIVE.match(line):
+            in_directive = True
+            continue
+        if (
+            _UNDERLINE.match(line)
+            or _LINK_DEFINITION.match(line)
+            or _TABLE_DIVIDER.match(line)  # the ---- between a table's headings and rows
+        ):
+            continue
+        line = re.sub(r"^\s*(#{1,6}|>+|[-*+]|\d+[.)])\s+", "", line)  # heading, quote, list marks
+        cleaned = _clean_inline(line.replace("|", " "))
+        if cleaned:
+            words.append(cleaned)
+    return " ".join(words)
 
 
 def _is_useful(paragraph: str) -> bool:

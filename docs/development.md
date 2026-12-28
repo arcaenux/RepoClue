@@ -38,15 +38,20 @@ cache from every test.
 src/repoclue/
 ├── __init__.py       # version number
 ├── cli.py            # commands, options and error messages
-├── display.py        # prints results and repo reports; only displays
+├── display.py        # prints results, repo reports and match output; only displays
 ├── repo_report.py    # explains one repo: reads names, READMEs and facts
+├── project_scan.py   # reads a project folder privately -> ProjectProfile
+├── needs.py          # loads rules, checks them, turns a project into searches
+├── matching.py       # filters, scores and requires a true reason for each match
+├── data/
+│   └── needs.toml    # readable rules: project facts -> GitHub searches
 ├── text.py           # makes text from GitHub safe for the terminal
 ├── cache.py          # saves GitHub answers on disk for an hour
 └── github/
     ├── client.py     # the only code that talks to GitHub
     ├── auth.py       # finds a token in GH_TOKEN, GITHUB_TOKEN or gh
     └── errors.py     # turns failed responses into clear errors
-tests/                # one test file per module, plus test_cli.py end to end
+tests/                # one test file per module, plus end-to-end command tests
 docs/                 # usage, architecture and this guide
 ```
 

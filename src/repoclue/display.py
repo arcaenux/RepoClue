@@ -6,6 +6,9 @@ import textwrap
 from datetime import UTC, datetime
 from typing import TextIO
 
+from repoclue.matching import Match
+from repoclue.needs import Need
+from repoclue.project_scan import CI, DOCS, LICENSE, LINT, README, TESTS, ProjectProfile
 from repoclue.repo_report import ACTIVE, ARCHIVED, NOT_STATED, QUIET, RepoReport
 from repoclue.text import clean_text
 
@@ -195,3 +198,94 @@ def format_report(
     lines += _block("How to start", how_to_start(report), width)
     print("\n".join(lines), file=out)
     print(file=out)
+
+
+# --- match -------------------------------------------------------------------
+
+FEATURE_NAMES = {
+    TESTS: "tests",
+    CI: "automatic checks (CI)",
+    LINT: "a linter",
+    DOCS: "a docs folder",
+    LICENSE: "a licence",
+    README: "a README",
+}
+REPO_FACT_LIMIT = 160
+
+
+def format_profile(profile: ProjectProfile, out: TextIO | None = None) -> None:
+    """What RepoClue understood about the project, read on this computer."""
+    out = out or sys.stdout
+    lines = ["", "Your project (read on this computer; none of this is sent):"]
+    if profile.languages:
+        shown = ", ".join(f"{name} ({count} files)" for name, count in profile.languages[:3])
+        lines.append(f"  Languages:  {shown}")
+    else:
+        lines.append("  Languages:  none recognised")
+    if profile.dependency_files:
+        files = ", ".join(profile.dependency_files)
+        lines.append(f"  Libraries:  {len(profile.dependencies)} found in {files}")
+    else:
+        lines.append("  Libraries:  no dependency file found")
+    has = [label for key, label in FEATURE_NAMES.items() if profile.has(key)]
+    lacks = [label for key, label in FEATURE_NAMES.items() if not profile.has(key)]
+    if has:
+        lines.append(f"  Has:        {', '.join(has)}")
+    if lacks:
+        lines.append(f"  No:         {', '.join(lacks)}")
+    if profile.stopped_early:
+        lines.append(
+            f"  (Very large folder: only the first {profile.files_seen:,} files were counted.)"
+        )
+    print("\n".join(lines), file=out)
+
+
+def format_plan(needs: list[Need], out: TextIO | None = None) -> None:
+    """The exact searches RepoClue would send, and why."""
+    out = out or sys.stdout
+    lines = ["", "RepoClue would search GitHub for:"]
+    for number, need in enumerate(needs, 1):
+        words = f'"{clean_text(need.search)}"'
+        if need.language:
+            words += f"  (only {need.language} repos)"
+        lines.append(f"  {number}. {words}")
+        lines.append(f"     because: {clean_text(need.fact)}")
+    lines.append("Only these words are sent: no file contents, file paths or project name.")
+    print("\n".join(lines), file=out)
+
+
+def format_matches(
+    matches: list[Match], out: TextIO | None = None, width: int | None = None
+) -> None:
+    out = out or sys.stdout
+    if width is None:
+        width = min(shutil.get_terminal_size().columns, MAX_WIDTH)
+    width = max(width, 50)
+    if not matches:
+        print(
+            "\nNothing strong found. No result had a description or topics that clearly "
+            'fit your project. Try describing what you need: --need "..."',
+            file=out,
+        )
+        return
+    noun = "repo" if len(matches) == 1 else "repos"
+    lines = ["", f"{len(matches)} {noun} that could help:", ""]
+    dot = "·" if supports_unicode(out) else "-"
+    for number, match in enumerate(matches, 1):
+        header = f"{number}. {clean_text(match.full_name)}  {star_label(match.stars, out)}"
+        language = clean_text(match.language)
+        if language:
+            header += f"  {dot}  {language}"
+        header += f"  {dot}  {match.activity}"
+        lines.append(header)
+        fact = shorten(clean_text(match.repo_fact), REPO_FACT_LIMIT, out)
+        if fact.startswith('This repo: "') and not fact.endswith('"'):
+            fact += '"'  # the description was shortened: close the quote
+        reason = f"{clean_text(match.need.fact)} {fact}"
+        lines.append(
+            textwrap.fill(reason, width=width, initial_indent="   ", subsequent_indent="   ")
+        )
+        lines.append(f"   {clean_text(match.url)}")
+        lines.append("")
+    lines.append("More about any of them: repoclue inspect owner/name")
+    print("\n".join(lines), file=out)

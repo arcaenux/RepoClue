@@ -6,11 +6,18 @@ import sys
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import NoReturn
 
 from repoclue import __version__
 from repoclue.cache import Cache, default_cache_dir
-from repoclue.display import format_report, format_results
+from repoclue.display import (
+    format_matches,
+    format_plan,
+    format_profile,
+    format_report,
+    format_results,
+)
 from repoclue.github.auth import GH_SOURCE, Token, find_token
 from repoclue.github.client import GitHubClient
 from repoclue.github.errors import (
@@ -21,6 +28,9 @@ from repoclue.github.errors import (
     NotFoundError,
     RateLimitError,
 )
+from repoclue.matching import rank_matches
+from repoclue.needs import RuleError, find_needs, load_rules
+from repoclue.project_scan import scan_project
 from repoclue.repo_report import build_report, parse_repo
 from repoclue.text import clean_text
 
@@ -33,7 +43,7 @@ SORT_CHOICES = [BEST_MATCH, "stars", "forks", "updated"]
 # search, so the old form `repoclue "web scraper"` keeps working. A command name
 # is added here only once that command exists, so searching for that word keeps
 # working until then. To search for a command's name, use `repoclue search NAME`.
-COMMANDS = ("search", "inspect")
+COMMANDS = ("search", "inspect", "match")
 TOP_LEVEL_FLAGS = ("-h", "--help", "--version")
 
 SHORT_HELP = """\
@@ -44,8 +54,9 @@ Try:
   repoclue search "static site generator" --language go
   repoclue search "pdf parser" --language python --min-stars 500
   repoclue inspect psf/requests
+  repoclue match .
 
-More options: repoclue search --help, repoclue inspect --help
+More options: repoclue search --help, repoclue inspect --help, repoclue match --help
 """
 
 
@@ -99,6 +110,32 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="ask GitHub again instead of using an answer saved in the last hour",
     )
+
+    match = commands.add_parser(
+        "match",
+        help="find repos that could help the project in a folder",
+        description=(
+            "Look at a project folder on this computer, work out what it might need, "
+            "and find GitHub repos that could help. Shows the exact search words and "
+            "asks before anything is sent."
+        ),
+    )
+    match.add_argument(
+        "path", nargs="?", default=".", help="the project folder (default: this folder)"
+    )
+    match.add_argument(
+        "--need",
+        action="append",
+        default=[],
+        metavar="TEXT",
+        help='something you need, e.g. --need "read scanned PDFs" (can be repeated)',
+    )
+    match.add_argument("-y", "--yes", action="store_true", help="search without asking first")
+    match.add_argument(
+        "--refresh",
+        action="store_true",
+        help="ask GitHub again instead of using answers saved in the last hour",
+    )
     return parser
 
 
@@ -115,6 +152,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def fail(message: str) -> NoReturn:
     """Print an error to stderr (not stdout) and exit with code 1."""
+    sys.stdout.flush()  # anything already printed comes first, even when piped
     print(message, file=sys.stderr)
     sys.exit(1)
 
@@ -239,6 +277,55 @@ def run_inspect(args: argparse.Namespace) -> None:
     format_report(build_report(repo, readme, release))
 
 
+RESULTS_PER_SEARCH = 20  # candidates fetched per search, before filtering
+
+
+def confirm(question: str) -> bool:
+    """Ask a yes/no question. Anything but yes, or no keyboard to answer, is no."""
+    try:
+        answer = input(question)
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+    return answer.strip().lower() in ("y", "yes")
+
+
+def run_match(args: argparse.Namespace) -> None:
+    folder = Path(args.path)
+    if not folder.is_dir():
+        fail(f"Error: '{args.path}' is not a folder.")
+    try:
+        rules = load_rules()
+    except RuleError as error:
+        fail(f"RepoClue's rules file has a mistake: {error}")
+    profile = scan_project(folder)
+    format_profile(profile)
+    needs = find_needs(profile, rules, args.need)
+    if not needs:
+        print(
+            "\nRepoClue found nothing it knows how to search for in this project.\n"
+            'Say what you need instead, e.g. repoclue match . --need "read scanned PDFs"'
+        )
+        return
+    format_plan(needs)
+    if not args.yes:
+        if not sys.stdin.isatty():
+            fail("Nothing was sent. To search without being asked, add --yes.")
+        if not confirm("\nSearch GitHub now? [y/N] "):
+            print("Nothing was sent.")
+            return
+
+    token = find_token()
+    searches = []
+    with explain_errors(token), make_client(token, args.refresh) as client:
+        for need in needs:
+            result = client.search_repositories(
+                need.search, language=need.language, limit=RESULTS_PER_SEARCH
+            )
+            searches.append((need, result.get("items") or []))
+    format_matches(rank_matches(profile, searches))
+
+
 def main(argv: list[str] | None = None) -> None:
     use_safe_output()
     argv = sys.argv[1:] if argv is None else argv
@@ -250,6 +337,8 @@ def main(argv: list[str] | None = None) -> None:
         run_search(args)
     elif args.command == "inspect":
         run_inspect(args)
+    elif args.command == "match":
+        run_match(args)
 
 
 if __name__ == "__main__":

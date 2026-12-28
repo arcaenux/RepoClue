@@ -11,6 +11,7 @@ from repoclue.repo_report import (
     audience_topics,
     build_report,
     parse_repo,
+    plain_text,
     prose_paragraphs,
     readme_audience,
     readme_install,
@@ -106,6 +107,72 @@ def test_paragraphs_drop_html_tags_spread_over_lines():
 
 def test_paragraphs_drop_html_comments():
     assert not any("hidden note" in p for p in prose_paragraphs(BADGE_HEAVY))
+
+
+# --- plain_text: everything the README says, for matching -----------------------
+
+
+def test_plain_text_keeps_headings_lists_and_tables():
+    readme = """\
+# Vicky
+
+- Wake word detection
+- Speaks answers
+> Works offline
+
+| Feature | Status |
+|---------|:------:|
+| OCR     | done   |
+"""
+    text = plain_text(readme).lower()
+    for phrase in ("vicky", "wake word detection", "speaks answers", "works offline"):
+        assert phrase in text
+    assert "feature status ocr done" in text
+    assert "---" not in text
+    assert "\n" not in text
+
+
+def test_plain_text_drops_code_html_badges_and_link_addresses():
+    readme = """\
+## Tool
+
+[![CI](https://x/ci.svg)](https://x)
+
+<!-- secret comment -->
+<script>alert("bad")</script>
+
+Read [the docs](https://example.com/private/path) and `use_me`.
+
+```
+secret_code()
+```
+
+<https://example.com/hidden>
+"""
+    text = plain_text(readme).lower()
+    assert "tool" in text
+    assert "read the docs and use_me" in text
+    for hidden in ("secret comment", "alert", "example.com", "secret_code"):
+        assert hidden not in text
+
+
+def test_plain_text_works_on_restructuredtext():
+    rst = """\
+Vicky
+=====
+
+- Voice control
+- Offline answers
+
+.. code-block:: python
+
+    secret_code()
+"""
+    text = plain_text(rst).lower()
+    assert "vicky" in text
+    assert "voice control" in text
+    assert "secret_code" not in text
+    assert "code-block" not in text
 
 
 def test_summary_from_restructuredtext():

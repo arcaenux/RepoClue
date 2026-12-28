@@ -128,6 +128,91 @@ Can I use it   MIT
 How to start   Its README shows no install command.
 ```
 
+## Match
+
+```
+repoclue match [FOLDER] [--need TEXT]... [-y|--yes] [--refresh]
+```
+
+Looks at one project folder on this computer, works out what it might need,
+and finds GitHub repos that could help. `FOLDER` defaults to the current
+folder.
+
+**What it reads.** Only the README and dependency files (`pyproject.toml`,
+`requirements*.txt`, `package.json`, `Cargo.toml`), and only their names and
+extensions for everything else. It never opens `.env` files, secrets or
+source code, and skips `.git`, `node_modules`, virtual environments and build
+folders. The project's name, paths and file contents are never sent.
+
+**What it sends.** At most five GitHub searches, made only from generic
+words. RepoClue shows the exact words and why, and asks before sending
+anything. `--yes` skips the question; without `--yes`, a pipe or no keyboard
+answers means nothing is sent.
+
+| Option | What it does |
+|---|---|
+| `--need "TEXT"` | Search for something you need, e.g. `--need "read scanned PDFs"`. Can be repeated; these are searched first. |
+| `-y`, `--yes` | Search without asking first. |
+| `--refresh` | Ask GitHub again instead of using saved answers. |
+
+**Rules.** Built-in rules live in `src/repoclue/data/needs.toml` and are
+checked against the project's languages, libraries, README words and missing
+features (such as no tests or no linter). A rule never puts a library's name
+in the search words; it searches for what the library is for.
+
+**Results.** Forks, archived repos, the project itself, libraries the project
+already uses and duplicates are removed. At most five repos are shown. Every
+repo must have a true reason with two halves: a fact about your project and a
+fact from the repo's own description or topics. If no repo has one, RepoClue
+says so instead of padding the list.
+
+### Example output
+
+```
+$ repoclue match . --need "terminal user interface" --yes
+
+Your project (read on this computer; none of this is sent):
+  Languages:  Python (28 files)
+  Libraries:  5 found in pyproject.toml
+  Has:        tests, automatic checks (CI), a linter, a docs folder, a licence, a README
+
+RepoClue would search GitHub for:
+  1. "terminal user interface"  (only Python repos)
+     because: You asked for "terminal user interface".
+Only these words are sent: no file contents, file paths or project name.
+
+5 repos that could help:
+
+1. Textualize/textual  ★ 37,961  ·  Python  ·  Active
+   You asked for "terminal user interface". This repo: "The lean application framework for
+   Python. Build sophisticated user interfaces with a simple Python API. Run your apps in
+   the terminal and a web…"
+   https://github.com/Textualize/textual
+
+2. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
+   You asked for "terminal user interface". This repo: "Terminal User Interface for
+   containers."
+   https://github.com/TomasTomecek/sen
+
+3. whyisdifficult/jiratui  ★ 1,738  ·  Python  ·  Active
+   You asked for "terminal user interface". This repo: "A Textual User Interface for
+   interacting with Atlassian Jira from your shell"
+   https://github.com/whyisdifficult/jiratui
+
+4. npcole/npyscreen  ★ 501  ·  Python  ·  Active
+   You asked for "terminal user interface". This repo: "User interfaces for the terminal
+   without all that mucking about in hyperspace."
+   https://github.com/npcole/npyscreen
+
+5. xavierog/moulti  ★ 166  ·  Python  ·  Active
+   You asked for "terminal user interface". This repo: "Moulti is a CLI-driven Terminal
+   User Interface (TUI) displaying arbitrary outputs inside visual, collapsible blocks
+   called steps."
+   https://github.com/xavierog/moulti
+
+More about any of them: repoclue inspect owner/name
+```
+
 ## Saved answers (cache)
 
 RepoClue saves each answer from GitHub for one hour, so repeating a search
@@ -172,6 +257,10 @@ results you redirect to a file.
 | `No repositories matched. Try fewer words or remove a filter.` | The search worked but found nothing. |
 | `Error: 'X' is not a GitHub repo. ...` | `inspect` needs `owner/name` or a GitHub link. Nothing was sent. |
 | `There is no public repo called owner/name on GitHub. ...` | Check the spelling. A private repo needs a token that can see it. |
+| `Error: 'X' is not a folder.` | `match` needs a folder that exists. |
+| `Nothing was sent. To search without being asked, add --yes.` | `match` could not ask because no keyboard was attached. |
+| `RepoClue found nothing it knows how to search for in this project. ...` | No rule fits; describe what you need with `--need`. |
+| `RepoClue's rules file has a mistake: ...` | The installed `needs.toml` is invalid; the message names the rule. |
 
 ## Exit codes
 

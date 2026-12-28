@@ -33,6 +33,10 @@ class AccessDeniedError(GitHubError):
     """GitHub refused access (403) for a reason other than a rate limit."""
 
 
+class NotFoundError(GitHubError):
+    """GitHub has nothing at that address (404): wrong name, or private."""
+
+
 class APIError(GitHubError):
     """Any other error response from GitHub."""
 
@@ -91,4 +95,6 @@ def error_for(response: httpx.Response, now: datetime | None = None) -> GitHubEr
         return BadTokenError(message)
     if response.status_code == 403:
         return AccessDeniedError(message)
+    if response.status_code == 404:
+        return NotFoundError(message)
     return APIError(message, response.status_code)

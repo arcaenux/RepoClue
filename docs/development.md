@@ -38,7 +38,8 @@ cache from every test.
 src/repoclue/
 ├── __init__.py       # version number
 ├── cli.py            # commands, options and error messages
-├── display.py        # prints results; only displays
+├── display.py        # prints results and repo reports; only displays
+├── repo_report.py    # explains one repo: reads names, READMEs and facts
 ├── text.py           # makes text from GitHub safe for the terminal
 ├── cache.py          # saves GitHub answers on disk for an hour
 └── github/

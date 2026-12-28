@@ -17,6 +17,20 @@ pulls the useful parts out of a README, and packs every answer into a
 `RepoReport`: plain facts with no printing, so `match` and the full-screen
 view can reuse it later. It needs no internet.
 
+**`project_scan.py`** reads one project folder privately and returns a
+`ProjectProfile`: languages, libraries, own names, README words and clear
+gaps. It opens only allowlisted files (READMEs and dependency files).
+
+**`needs.py`** loads the readable rules in `data/needs.toml`, checks them, and
+turns a `ProjectProfile` (plus any `--need` text) into at most five `Need`s:
+the exact search words, the true fact behind them and the evidence a result
+must mention.
+
+**`matching.py`** filters candidates (no forks, archived repos, the project
+itself, libraries already used or duplicates), scores the rest using the
+weights at the top of the file, and keeps only repos with a true reason made
+of two halves: a project fact and a repo fact. It needs no internet.
+
 **`display.py`** owns presentation. It turns GitHub's answer into readable
 lines and picks plain symbols on terminals that cannot show `★`.
 
@@ -62,6 +76,24 @@ repo_report.py build_report()   summary, audience, install command, licence,
 display.py   format_report()    clean every value, wrap under five labels
 ```
 
+## How a match flows
+
+```
+repoclue match . [--need "terminal user interface"] [--yes]
+
+project_scan.py scan_project()   walk names/extensions; open only README and
+                                 dependency files; skip tokens, source code,
+                                 .git, node_modules, venvs and build folders
+needs.py       find_needs()      --need text first, then needs.toml rules
+display.py     format_profile()  show what was learned, on this computer only
+display.py     format_plan()     show exact search words + ask "Search GitHub now?"
+                                 (--yes skips the question; piped input sends nothing)
+github/        search_repositories()  at most 5 searches, 20 candidates each
+matching.py    rank_matches()    filter, score with WEIGHTS, require a true
+                                 two-part reason, cap at 5 results
+display.py     format_matches()  reason, stars, language, activity, link
+```
+
 ## Decisions
 
 - **Best match by default.** Without a `sort`, GitHub ranks by relevance.
@@ -81,6 +113,18 @@ display.py   format_report()    clean every value, wrap under five labels
   its real dates, because a small finished tool needs no changes.
 - **Git Bash on Windows** shows UTF-8, but Python cannot detect that, so
   `cli.py` switches output to UTF-8 when `MSYSTEM` is set.
+- **`match` reads only what it is allowed to.** Only allowlisted README and
+  dependency file names are ever opened; source code and secrets are known by
+  name only. The folder name, paths and contents never leave the computer.
+- **`match` never sends a library name.** A rule may use a dependency to
+  recognise a project, but its search words describe what the library is for.
+  Evidence is checked on this computer, so it may name a library.
+- **No true reason, no result.** A popular repo without the rule's evidence in
+  its own description or topics is not shown. An honest "Nothing strong
+  found" beats padding the list.
+- **Scoring weights live in one place** (`matching.WEIGHTS`) so they can be
+  adjusted without reading the filter code. Evidence and topic matches count
+  most; stars, activity, licence and GitHub's rank only break ties.
 
 ## Dependencies
 

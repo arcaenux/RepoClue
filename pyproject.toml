@@ -20,6 +20,10 @@ repoclue = "repoclue.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# Ship the rules file inside the package, so `pipx install` includes it.
+[tool.setuptools.package-data]
+repoclue = ["data/*.toml"]
+
 [tool.setuptools.dynamic]
 version = {attr = "repoclue.__version__"}
 

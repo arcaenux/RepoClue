@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `repoclue match [FOLDER]` looks at a project's README, dependency files and file
+  names (never source code or secrets), turns what it finds into at most five GitHub
+  searches and shows the exact words before sending anything. Results are filtered
+  and ranked, and every result has a true reason joining a fact about the project
+  with a fact from the repo. Uses built-in rules in `needs.toml`; `--need TEXT`
+  adds your own search, `--yes` skips the question.
 - `repoclue inspect REPO` explains one repo at a glance: what it is, who it is for,
   whether it is alive, its licence and how to start. Takes `owner/name` or a GitHub link.
 - `repoclue search QUERY` command. The old form, `repoclue QUERY`, still works.

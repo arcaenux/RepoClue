@@ -1,6 +1,15 @@
 import io
 
-from repoclue.display import format_results, star_label
+from repoclue.display import (
+    format_matches,
+    format_plan,
+    format_profile,
+    format_results,
+    star_label,
+)
+from repoclue.matching import Match
+from repoclue.needs import Need
+from repoclue.project_scan import ProjectProfile
 
 
 def stream(encoding):
@@ -71,3 +80,122 @@ def test_cp1252_gets_plain_separator_not_middle_dot():
 def test_utf8_gets_symbols():
     text = output({"total_count": 1, "items": [REPO]})
     assert "★ 1,234  ·  Python" in text
+
+
+# --- match: profile, plan and matches -------------------------------------------
+
+
+PROFILE = ProjectProfile(
+    languages=(("Python", 20), ("HTML", 3)),
+    dependencies=frozenset({"pypdf"}),
+    dependency_files=("pyproject.toml",),
+    own_names=frozenset({"scanbox"}),
+    readme_text="reads scanned files",
+    features=frozenset({"tests", "readme"}),
+    files_seen=23,
+    stopped_early=False,
+)
+
+NEED = Need(
+    search="pdf ocr",
+    language="Python",
+    fact='You use pypdf and your README mentions "scan".',
+    evidence=("ocr", "tesseract"),
+    source="pdf-ocr",
+)
+
+
+def shown_matches(matches, width=80, encoding="utf-8"):
+    out = stream(encoding)
+    format_matches(matches, out=out, width=width)
+    out.flush()
+    return out.buffer.getvalue().decode(encoding)
+
+
+def test_profile_says_what_was_read_and_what_is_missing():
+    out = io.StringIO()
+    format_profile(PROFILE, out=out)
+    text = out.getvalue()
+    assert "read on this computer" in text
+    assert "Python (20 files), HTML (3 files)" in text
+    assert "Libraries:  1 found in pyproject.toml" in text
+    assert "Has:        tests, a README" in text
+    assert "No:         automatic checks (CI), a linter, a docs folder, a licence" in text
+
+
+def test_profile_with_nothing_to_report_and_huge_folder():
+    empty = ProjectProfile((), frozenset(), (), frozenset({"x"}), "", frozenset(), 20_000, True)
+    out = io.StringIO()
+    format_profile(empty, out=out)
+    text = out.getvalue()
+    assert "none recognised" in text
+    assert "no dependency file found" in text
+    assert "20,000" in text
+
+
+def test_plan_shows_exact_words_fact_and_privacy_line():
+    out = io.StringIO()
+    format_plan([NEED], out=out)
+    text = out.getvalue()
+    assert '1. "pdf ocr"  (only Python repos)' in text
+    assert 'because: You use pypdf and your README mentions "scan".' in text
+    assert "Only these words are sent" in text
+
+
+def test_plan_cleans_untrusted_text():
+    hostile = Need("x\x1b[2J", None, "fact\x1b]0;owned\x07", (), "--need")
+    out = io.StringIO()
+    format_plan([hostile], out=out)
+    assert "\x1b" not in out.getvalue()
+
+
+def match(name="alice/ocr", **changes):
+    values = {
+        "full_name": name,
+        "url": f"https://github.com/{name}",
+        "description": "OCR engine",
+        "stars": 1234,
+        "language": "Python",
+        "activity": "Active",
+        "need": NEED,
+        "repo_fact": 'This repo: "OCR engine"',
+        "score": 10.0,
+    }
+    values.update(changes)
+    return Match(**values)
+
+
+def test_matches_join_the_two_halves_of_the_reason():
+    text = shown_matches([match()])
+    assert "1 repo that could help:" in text
+    assert "1. alice/ocr  ★ 1,234  ·  Python  ·  Active" in text
+    assert 'You use pypdf and your README mentions "scan". This repo: "OCR engine"' in text
+    assert "https://github.com/alice/ocr" in text
+    assert "repoclue inspect owner/name" in text
+
+
+def test_matches_on_plain_terminal_use_plain_symbols():
+    text = shown_matches([match()], encoding="cp1252")
+    assert "1,234 stars  -  Python  -  Active" in text
+    assert "·" not in text or "★" not in text
+
+
+def test_truncated_description_keeps_its_closing_quote():
+    long_fact = 'This repo: "' + "word " * 60
+    text = shown_matches([match(repo_fact=long_fact)])
+    joined = " ".join(text.split())
+    assert 'word…"' in joined  # shortened, and the quote closed after the cut
+    plain = shown_matches([match(repo_fact=long_fact)], encoding="cp1252")
+    assert 'word..."' in " ".join(plain.split())
+
+
+def test_no_matches_is_an_honest_message():
+    text = shown_matches([])
+    assert "Nothing strong found" in text
+    assert "--need" in text
+
+
+def test_match_hostile_repo_text_is_cleaned():
+    text = shown_matches([match(full_name="a/\x1b[31mevil", repo_fact="OCR\x1b[2J")])
+    assert "\x1b" not in text
+    assert "a/evil" in text

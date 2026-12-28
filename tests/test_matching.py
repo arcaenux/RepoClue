@@ -65,6 +65,16 @@ def test_no_true_reason_means_not_shown():
     assert rank_matches(PROFILE, [(OCR, [famous])], NOW) == []
 
 
+def test_must_mention_needs_both_the_need_and_the_technology():
+    forms = Need("form validation", None, "f", ("form",), "react-forms", ("react",))
+    repos = [
+        repo("a/both", "Form validation", topics=["react"]),
+        repo("a/other-framework", "Form validation for Vue"),
+        repo("a/no-forms", "A React router"),
+    ]
+    assert [m.full_name for m in rank_matches(PROFILE, [(forms, repos)], NOW)] == ["a/both"]
+
+
 def test_word_must_be_whole():
     assert repo_fact(repo("a/b", "Stop procrastinating"), ("ocr",))[0] is None
 

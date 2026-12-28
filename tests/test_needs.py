@@ -7,9 +7,9 @@ import pytest
 from repoclue.needs import (
     MAX_SEARCHES,
     RuleError,
+    find_mention,
     find_needs,
     load_rules,
-    mentions,
     need_from_text,
     parse_rules,
 )
@@ -104,7 +104,7 @@ RULES = parse_rules(
 [[rule]]
 id = "pdf-ocr"
 uses = ["pypdf", "pdfplumber"]
-readme = ["scan", "ocr"]
+readme = ["scanned", "ocr"]
 search = "pdf ocr"
 language = "Python"
 fact = "You use {uses} and your README mentions \\"{readme}\\"."
@@ -132,7 +132,7 @@ evidence = ["test"]
 def test_rule_fills_in_what_was_found():
     needs = find_needs(profile(dependencies={"pdfplumber"}, readme="reads scanned files"), RULES)
     assert [n.source for n in needs] == ["pdf-ocr"]
-    assert needs[0].fact == 'You use pdfplumber and your README mentions "scan".'
+    assert needs[0].fact == 'You use pdfplumber and your README mentions "scanned".'
     assert needs[0].language == "Python"
 
 
@@ -184,11 +184,55 @@ def test_same_search_is_not_sent_twice():
 @pytest.mark.parametrize(
     ("text", "word", "expected"),
     [
-        ("reads scanned files", "scan", True),
-        ("telescan", "scan", False),
-        ("hey vicky", "hey ", True),
-        ("they said", "hey ", False),
+        ("reads scanned files", "scanned", "scanned"),
+        ("reads scanned files", "scan", None),
+        ("telescan", "scan", None),
+        ("scanbox reads files", "scan", None),
+        ("two contact forms", "form", "forms"),
+        ("see format.ts", "form", None),
+        ("offline-first app", "offline", "offline"),
+        ("a non-medical service", "medical", None),
+        ("they said", "hey", None),
     ],
 )
-def test_mentions_matches_the_start_of_words(text, word, expected):
-    assert mentions(text, word) is expected
+def test_find_mention(text, word, expected):
+    assert find_mention(text, word) == expected
+
+
+# --- The shipped rules on README sentences that once started a wrong search -------------------
+
+
+@pytest.mark.parametrize(
+    ("readme", "rule"),
+    [
+        ('manual "run now" triggers via github actions dispatch', "delivery-routing"),
+        ("email delivery: the sender is controlled by email settings", "delivery-routing"),
+        ("opened pr #2 in someone/food-delivery-and-logistics-", "delivery-routing"),
+        ("an educational prototype, not a medical service", "health-records"),
+        ("finds hair salons, private clinics and restaurants", "health-records"),
+        ("runner.ts, format.ts, validation.ts", "react-forms"),
+        ("real-time kpi summary", "realtime-chat"),
+        ("run git checkout main", "payments"),
+        ("written by the author", "node-auth"),
+    ],
+)
+def test_shipped_rules_ignore_misleading_words(readme, rule):
+    p = profile(dependencies={"react", "express"}, readme=readme)
+    assert rule not in [n.source for n in find_needs(p, load_rules())]
+
+
+@pytest.mark.parametrize(
+    ("readme", "rule"),
+    [
+        ("a food delivery app", "delivery-routing"),
+        ("nurses register patients", "health-records"),
+        ("a contact form", "react-forms"),
+        ("a group chat for students", "realtime-chat"),
+        ("top up with paystack", "payments"),
+        ("handwritten notes", "ocr"),
+        ("login with email", "node-auth"),
+    ],
+)
+def test_shipped_rules_still_find_real_needs(readme, rule):
+    p = profile(dependencies={"react", "express"}, readme=readme)
+    assert rule in [n.source for n in find_needs(p, load_rules())]

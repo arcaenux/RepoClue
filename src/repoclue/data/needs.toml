@@ -6,8 +6,10 @@
 #   languages  the project has files in one of these languages
 #   uses       the project depends on one of these packages
 #   not_uses   ...and on none of these (it would already have what is suggested)
-#   readme     its README mentions one of these words (the start of a word is
-#              enough: "scan" finds "scanned")
+#   readme     its README mentions one of these words or phrases. Whole words
+#              only: "form" finds "forms" but not "format", so list each form
+#              you want ("scan", "scanned"). Prefer phrases to words with
+#              two meanings: "food delivery", not "delivery".
 #   missing    the project has none of these: tests, ci, lint, docs, license, docker
 #
 #   search     the exact words sent to GitHub. Never the name of a package from
@@ -18,7 +20,10 @@
 #   evidence   a repo is only shown if its description or topics contain one of
 #              these words. That is the second half of its reason. Evidence is
 #              checked on your computer, so it may name a library: search for
-#              "form validation", then keep only repos that mention React.
+#              "form validation", then keep only repos that mention forms.
+#              Name the need itself, not just the technology.
+#   must_mention  optional: the repo must also mention one of these, for example
+#              React, so a form library for another framework is not shown.
 #
 # Rules near the top are searched first. At most five searches run per project.
 # Package names are written in lower case with "-" for "_" or ".".
@@ -28,7 +33,7 @@
 [[rule]]
 id = "pdf-ocr"
 uses = ["pypdf", "pypdf2", "pdfplumber", "pdfminer-six", "pymupdf", "pdf2image", "pikepdf"]
-readme = ["scan", "ocr", "image", "photo"]
+readme = ["scan", "scanned", "scanning", "ocr"]
 search = "pdf ocr"
 language = "Python"
 fact = "You use {uses} and your README mentions \"{readme}\"."
@@ -37,7 +42,7 @@ evidence = ["ocr", "tesseract", "text recognition", "optical character"]
 [[rule]]
 id = "pdf-tables"
 uses = ["pypdf", "pypdf2", "pdfplumber", "pdfminer-six", "pymupdf"]
-readme = ["table", "invoice", "statement", "report"]
+readme = ["table", "invoice", "bank statement"]
 search = "extract tables from pdf"
 language = "Python"
 fact = "You use {uses} and your README mentions \"{readme}\"."
@@ -45,7 +50,7 @@ evidence = ["table", "tables"]
 
 [[rule]]
 id = "ocr"
-readme = ["ocr", "scanned", "handwrit", "receipt"]
+readme = ["ocr", "scanned", "handwritten", "handwriting"]
 not_uses = ["pytesseract", "easyocr", "paddleocr", "tesseract-js"]
 search = "ocr text recognition"
 fact = "Your README mentions \"{readme}\"."
@@ -56,7 +61,7 @@ evidence = ["ocr", "text recognition", "optical character"]
 [[rule]]
 id = "wake-word"
 uses = ["speechrecognition", "pyaudio", "sounddevice", "vosk", "openai-whisper", "faster-whisper"]
-readme = ["assistant", "wake", "hey ", "listen", "voice"]
+readme = ["assistant", "wake word", "hey", "listen", "listening", "voice"]
 not_uses = ["pvporcupine", "openwakeword"]
 search = "wake word detection"
 fact = "You use {uses} and your README mentions \"{readme}\"."
@@ -91,7 +96,7 @@ evidence = ["migration", "migrations"]
 [[rule]]
 id = "task-queue"
 uses = ["fastapi", "flask", "django", "starlette"]
-readme = ["email", "schedul", "background", "queue", "notification", "reminder"]
+readme = ["emails", "scheduled", "scheduler", "background job", "background task", "queue", "notification", "reminder"]
 not_uses = ["celery", "rq", "dramatiq", "huey", "apscheduler", "arq"]
 search = "background task queue"
 language = "Python"
@@ -101,7 +106,7 @@ evidence = ["task queue", "job queue", "background job", "background task", "sch
 [[rule]]
 id = "node-auth"
 uses = ["express", "fastify", "koa"]
-readme = ["login", "sign in", "auth", "account", "user"]
+readme = ["login", "log in", "sign in", "authentication", "user account"]
 not_uses = ["passport", "next-auth", "@auth/core", "lucia"]
 search = "node authentication library"
 fact = "You use {uses} and your README mentions \"{readme}\"."
@@ -116,17 +121,19 @@ not_uses = ["@mui/material", "antd", "@chakra-ui/react", "@mantine/core", "@radi
 search = "ui component library"
 language = "TypeScript"
 fact = "You use {uses} with no component library."
-evidence = ["react"]
+evidence = ["component", "design system", "ui kit", "ui library"]
+must_mention = ["react"]
 
 [[rule]]
 id = "react-forms"
 uses = ["react"]
-readme = ["form", "sign up", "register", "checkout", "booking"]
+readme = ["form", "sign up", "sign-up", "registration", "booking"]
 not_uses = ["react-hook-form", "formik", "@tanstack/react-form"]
 search = "form validation"
 language = "TypeScript"
 fact = "You use {uses} and your README mentions \"{readme}\"."
-evidence = ["react"]
+evidence = ["form"]
+must_mention = ["react"]
 
 # --- Desktop apps ------------------------------------------------------------------------
 
@@ -136,16 +143,16 @@ uses = ["tauri", "@tauri-apps/api", "@tauri-apps/cli", "electron"]
 not_uses = ["tauri-plugin-updater", "@tauri-apps/plugin-updater", "electron-updater"]
 search = "desktop app auto update"
 fact = "You build a desktop app with {uses} and have no updater."
-evidence = ["update", "updater", "auto-update", "autoupdate"]
+evidence = ["auto update", "auto-update", "autoupdate", "automatic update", "updater"]
 
 [[rule]]
 id = "desktop-storage"
 uses = ["tauri", "@tauri-apps/api", "electron"]
-readme = ["save", "store", "offline", "local", "history", "notes"]
+readme = ["offline", "local-first", "local storage", "local data", "saved on"]
 not_uses = ["tauri-plugin-store", "@tauri-apps/plugin-store", "tauri-plugin-sql", "electron-store", "rusqlite", "sqlx"]
 search = "local storage for desktop apps"
 fact = "You build a desktop app with {uses} and your README mentions \"{readme}\"."
-evidence = ["storage", "store", "persist", "database", "sqlite"]
+evidence = ["storage", "persist", "persistence", "persistent", "database", "sqlite"]
 
 # --- Command-line tools -------------------------------------------------------------------
 
@@ -169,6 +176,7 @@ search = "dataframe validation"
 language = "Python"
 fact = "You use {uses} and do not validate your data."
 evidence = ["validation", "validate", "schema"]
+must_mention = ["dataframe", "pandas", "polars"]
 
 [[rule]]
 id = "experiment-tracking"
@@ -177,13 +185,13 @@ not_uses = ["mlflow", "wandb", "neptune", "comet-ml", "aim"]
 search = "machine learning experiment tracking"
 language = "Python"
 fact = "You train models with {uses} and track no experiments."
-evidence = ["experiment", "experiments", "tracking"]
+evidence = ["experiment"]
 
 [[rule]]
 id = "web-scraping"
 # Not requests or httpx: almost every project uses those, for many reasons.
 uses = ["beautifulsoup4", "bs4", "selenium", "lxml", "mechanicalsoup"]
-readme = ["scrap", "crawl", "extract", "monitor", "track price", "leads"]
+readme = ["scrape", "scraper", "scraping", "crawl", "crawler", "crawling", "track price"]
 not_uses = ["playwright", "scrapy"]
 search = "headless browser scraping"
 language = "Python"
@@ -194,17 +202,17 @@ evidence = ["scraping", "scraper", "crawler", "crawling", "headless"]
 
 [[rule]]
 id = "health-records"
-readme = ["clinic", "patient", "hospital", "medical"]
+readme = ["patients", "patient record", "patient data", "medical record", "health record"]
 search = "electronic health records"
 fact = "Your README mentions \"{readme}\"."
-evidence = ["health record", "ehr", "emr", "patient", "clinic", "medical"]
+evidence = ["health record", "medical record", "ehr", "emr", "patient"]
 
 [[rule]]
 id = "delivery-routing"
-readme = ["delivery", "logistic", "courier", "dispatch"]
+readme = ["food delivery", "delivery route", "delivery driver", "delivery rider", "deliveries", "courier", "logistics"]
 search = "delivery route optimization"
 fact = "Your README mentions \"{readme}\"."
-evidence = ["route", "routing", "vehicle routing", "delivery"]
+evidence = ["route optimization", "route planning", "routing", "vehicle routing", "last mile"]
 
 [[rule]]
 id = "offline-sync"
@@ -212,21 +220,21 @@ readme = ["offline"]
 languages = ["JavaScript", "TypeScript", "Python", "Dart"]
 search = "offline first data sync"
 fact = "Your README mentions working \"{readme}\"."
-evidence = ["offline", "sync", "synchronization"]
+evidence = ["offline", "local first", "local-first"]
 
 [[rule]]
 id = "payments"
-readme = ["payment", "checkout", "mobile money", "momo", "paystack"]
+readme = ["payment gateway", "accept payment", "mobile money", "momo", "paystack", "checkout page", "at checkout"]
 search = "payment gateway integration"
 fact = "Your README mentions \"{readme}\"."
 evidence = ["payment", "payments", "checkout"]
 
 [[rule]]
 id = "realtime-chat"
-readme = ["chat", "messaging", "real-time", "realtime"]
+readme = ["chat app", "chat room", "live chat", "group chat", "messaging app", "direct message"]
 search = "real time chat websocket"
 fact = "Your README mentions \"{readme}\"."
-evidence = ["chat", "websocket", "real-time", "realtime"]
+evidence = ["chat"]
 
 [[rule]]
 id = "video-editing"
@@ -261,10 +269,11 @@ evidence = ["test", "testing"]
 id = "python-lint"
 languages = ["Python"]
 missing = ["lint"]
+# No `language`: some of the best Python linters are written in Rust.
 search = "python linter formatter"
-language = "Python"
 fact = "Your Python project has no linter or formatter set up."
 evidence = ["linter", "lint", "formatter", "code style"]
+must_mention = ["python"]
 
 [[rule]]
 id = "javascript-lint"
@@ -274,11 +283,23 @@ uses = ["react", "vue", "svelte", "express", "next", "vite", "typescript"]
 search = "javascript linter formatter"
 fact = "Your {uses} project has no linter or formatter set up."
 evidence = ["linter", "lint", "formatter"]
+must_mention = ["javascript", "typescript", "js", "ts", "jsx"]
 
 [[rule]]
-id = "ci"
+id = "python-ci"
 missing = ["ci"]
-uses = ["pytest", "jest", "vitest", "mocha"]
-search = "github actions workflow examples"
+uses = ["pytest"]
+search = "github actions python"
 fact = "You use {uses} but nothing runs your tests automatically."
-evidence = ["github actions", "workflow", "workflows", "continuous integration"]
+evidence = ["github action", "continuous integration"]
+# Many repos are tagged "github-actions" only because they use them.
+must_mention = ["workflow", "template"]
+
+[[rule]]
+id = "javascript-ci"
+missing = ["ci"]
+uses = ["jest", "vitest", "mocha"]
+search = "github actions node"
+fact = "You use {uses} but nothing runs your tests automatically."
+evidence = ["github action", "continuous integration"]
+must_mention = ["workflow", "template"]

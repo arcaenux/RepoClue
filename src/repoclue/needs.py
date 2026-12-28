@@ -16,7 +16,7 @@ MAX_SEARCHES = 5  # the most searches one `match` run may send
 
 FEATURES = {"tests", "ci", "lint", "docs", "license", "docker"}
 _REQUIRED = {"id", "search", "fact", "evidence"}
-_LISTS = {"languages", "uses", "not_uses", "readme", "missing", "evidence"}
+_LISTS = {"languages", "uses", "not_uses", "readme", "missing", "evidence", "must_mention"}
 _ALLOWED = _REQUIRED | _LISTS | {"language"}
 
 # Small words that say nothing about what a repo does, left out of the evidence
@@ -41,6 +41,7 @@ class Rule:
     not_uses: tuple[str, ...] = ()
     readme: tuple[str, ...] = ()
     missing: tuple[str, ...] = ()
+    must_mention: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,7 @@ class Need:
     fact: str  # about the project; stays on this computer
     evidence: tuple[str, ...]  # a result must mention one of these; checked locally
     source: str  # the rule's id, or "--need"
+    must_mention: tuple[str, ...] = ()  # if set, a result must mention one of these too
 
 
 class RuleError(ValueError):
@@ -100,6 +102,7 @@ def _rule_from(raw: object, index: int) -> Rule:
         not_uses=tuple(normalise(u) for u in raw.get("not_uses", [])),
         readme=tuple(r.lower() for r in raw.get("readme", [])),
         missing=tuple(raw.get("missing", [])),
+        must_mention=tuple(m.lower() for m in raw.get("must_mention", [])),
     )
 
 
@@ -129,9 +132,15 @@ def load_rules() -> list[Rule]:
 # --- Applying the rules -------------------------------------------------------------------
 
 
-def mentions(text: str, word: str) -> bool:
-    """True if `text` has a word starting with `word`: 'scan' is in 'scanned files'."""
-    return re.search(rf"(?<!\w){re.escape(word)}", text) is not None
+def find_mention(text: str, word: str) -> str | None:
+    """The words in `text` that match `word`, or None.
+
+    Whole words only, with or without a final "s": "form" finds "forms" but not
+    "format". A word after a hyphen does not count, so "non-medical" does not
+    mention "medical".
+    """
+    found = re.search(rf"(?<![\w-]){re.escape(word)}s?(?!\w)", text)
+    return found.group() if found else None
 
 
 def _first(found: list[str]) -> str:
@@ -147,18 +156,19 @@ def apply_rule(rule: Rule, profile: ProjectProfile) -> Need | None:
         return None
     if any(u in profile.dependencies for u in rule.not_uses):
         return None
-    said = [w for w in rule.readme if mentions(profile.readme_text, w)]
+    said = [m for w in rule.readme if (m := find_mention(profile.readme_text, w))]
     if rule.readme and not said:
         return None
     if rule.missing and not any(not profile.has(m) for m in rule.missing):
         return None
-    fact = rule.fact.replace("{uses}", _first(used)).replace("{readme}", _first(said).strip())
+    fact = rule.fact.replace("{uses}", _first(used)).replace("{readme}", _first(said))
     return Need(
         search=rule.search,
         language=rule.language,
         fact=fact,
         evidence=rule.evidence,
         source=rule.id,
+        must_mention=rule.must_mention,
     )
 
 

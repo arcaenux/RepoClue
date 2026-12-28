@@ -132,6 +132,8 @@ def rank_matches(
             fact, found, in_topics = repo_fact(repo, need.evidence)
             if fact is None:
                 continue  # no true reason, so it is not shown
+            if need.must_mention and repo_fact(repo, need.must_mention)[0] is None:
+                continue  # the right kind of repo, but for another technology
             activity = _activity(repo, now)
             points = score(found, in_topics, rank, len(repos), repo, activity)
             if points < MIN_SCORE:

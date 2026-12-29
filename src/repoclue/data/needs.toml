@@ -14,7 +14,14 @@
 #
 #   search     the exact words sent to GitHub. Never the name of a package from
 #              `uses`: which libraries you use stays on your computer.
-#   language   optional: only show repos written in this language
+#   language   optional: only show repos written in this language; "main" means
+#              the language the project itself is written in
+#   kind       how closely the need is tied to this project. Searched in this order:
+#                purpose   what the project is for (health records, spaced repetition)
+#                tool      something specific its libraries lack (the default)
+#                general   good for almost any project (a linter): one search, one result
+#              A general rule's `languages` must include the project's main language.
+#   why        why this helps, in one plain sentence, for someone new to the idea
 #   fact       the true thing about your project, shown as the start of each
 #              reason. {uses} and {readme} become what was actually found.
 #   evidence   a repo is only shown if its description or topics contain one of
@@ -24,282 +31,574 @@
 #              Name the need itself, not just the technology.
 #   must_mention  optional: the repo must also mention one of these, for example
 #              React, so a form library for another framework is not shown.
+#   not_mention   optional: never show a repo that mentions one of these, such as
+#              another country's payment system, unless the README mentions it too.
 #
-# Rules near the top are searched first. At most five searches run per project.
+# Within one kind, rules near the top are searched first. At most five searches
+# run per project.
 # Package names are written in lower case with "-" for "_" or ".".
 
-# --- Documents ------------------------------------------------------------------
+# --- Reading, writing and learning ---------------------------------------------------
+
+[[rule]]
+id = "spaced-repetition"
+kind = "purpose"
+readme = ["spaced repetition", "flashcard", "daily review"]
+search = "spaced repetition"
+language = "main"
+fact = "Your README mentions \"{readme}\"."
+why = "Spaced repetition works out the best day to show something again so it is remembered."
+evidence = ["spaced repetition", "fsrs"]
+
+[[rule]]
+id = "pdf-highlighting"
+kind = "purpose"
+uses = ["pdfjs-dist", "react-pdf"]
+readme = ["highlight", "highlighting", "annotate", "annotation"]
+search = "pdf annotation"
+fact = "You use {uses} and your README mentions \"{readme}\"."
+why = "Ready-made highlighting saves working out text positions on PDF pages."
+evidence = ["annotation", "annotate", "highlighter", "highlight"]
+must_mention = ["pdf.js", "pdfjs", "react-pdf", "react"]
+
+[[rule]]
+id = "linked-notes"
+kind = "purpose"
+readme = ["linked notes", "link ideas", "backlink", "knowledge graph", "mind map"]
+search = "graph visualization"
+language = "main"
+fact = "Your README mentions \"{readme}\"."
+why = "A graph library lays out and draws linked things, even when there are thousands."
+evidence = ["graph visualization", "graph drawing", "network visualization", "graph rendering", "force directed"]
+
+[[rule]]
+id = "research-papers"
+kind = "purpose"
+readme = ["academic paper", "research paper", "scholarly", "openalex", "citations", "bibliography", "scientific literature"]
+search = "academic papers"
+fact = "Your README mentions \"{readme}\"."
+why = "Tools for papers handle finding, reading and citing them, each with its own awkward formats."
+evidence = ["academic paper", "research paper", "scholarly", "citation", "bibliographic", "scientific paper", "literature review"]
+
+[[rule]]
+id = "math-animation"
+kind = "purpose"
+readme = ["mathematical animation", "math animation", "educational video", "educational-video"]
+search = "math animation"
+fact = "Your README mentions \"{readme}\"."
+why = "Other engines for the same job show how they handle equations, timing and scenes."
+evidence = ["math animation", "mathematical animation", "math video", "explanatory math", "animation engine"]
+
+# --- Documents -----------------------------------------------------------------------
 
 [[rule]]
 id = "pdf-ocr"
+kind = "purpose"
 uses = ["pypdf", "pypdf2", "pdfplumber", "pdfminer-six", "pymupdf", "pdf2image", "pikepdf"]
 readme = ["scan", "scanned", "scanning", "ocr"]
 search = "pdf ocr"
 language = "Python"
 fact = "You use {uses} and your README mentions \"{readme}\"."
+why = "Text recognition turns pictures of pages into text you can search."
 evidence = ["ocr", "tesseract", "text recognition", "optical character"]
 
 [[rule]]
 id = "pdf-tables"
+kind = "purpose"
 uses = ["pypdf", "pypdf2", "pdfplumber", "pdfminer-six", "pymupdf"]
 readme = ["table", "invoice", "bank statement"]
 search = "extract tables from pdf"
 language = "Python"
 fact = "You use {uses} and your README mentions \"{readme}\"."
-evidence = ["table", "tables"]
+why = "PDFs store loose text, not tables; these tools rebuild the rows and columns."
+evidence = ["table"]
 
 [[rule]]
 id = "ocr"
-readme = ["ocr", "scanned", "handwritten", "handwriting"]
+kind = "purpose"
 not_uses = ["pytesseract", "easyocr", "paddleocr", "tesseract-js"]
+readme = ["ocr", "scanned", "handwriting recognition"]
 search = "ocr text recognition"
 fact = "Your README mentions \"{readme}\"."
+why = "Text recognition turns pictures of pages into text you can search."
 evidence = ["ocr", "text recognition", "optical character"]
 
-# --- Voice and audio --------------------------------------------------------------
+[[rule]]
+id = "qr-reading"
+kind = "tool"
+uses = ["qrcode", "qrcode-react", "segno"]
+not_uses = ["html5-qrcode", "jsqr", "qr-scanner", "pyzbar", "@zxing/library"]
+search = "qr code scanner"
+fact = "You make QR codes with {uses}, and none of your libraries read them."
+why = "A scanner lets people use the codes with a camera instead of typing."
+evidence = ["qr code scanner", "qr scanner", "qr code reader", "barcode scanner", "qrcode scanner", "qr-code scanner", "qr reader", "scanner"]
+must_mention = ["qr", "qrcode", "barcode"]
+
+# --- Voice and audio -----------------------------------------------------------------
 
 [[rule]]
 id = "wake-word"
+kind = "purpose"
 uses = ["speechrecognition", "pyaudio", "sounddevice", "vosk", "openai-whisper", "faster-whisper"]
-readme = ["assistant", "wake word", "hey", "listen", "listening", "voice"]
 not_uses = ["pvporcupine", "openwakeword"]
+readme = ["assistant", "wake word", "hey", "listen", "listening", "voice"]
 search = "wake word detection"
 fact = "You use {uses} and your README mentions \"{readme}\"."
+why = "It lets a program wait for its name without sending sound anywhere."
 evidence = ["wake word", "wakeword", "hotword", "keyword spotting"]
 
 [[rule]]
+id = "voice-activity"
+kind = "purpose"
+uses = ["speechrecognition", "pyaudio", "sounddevice", "vosk", "openai-whisper", "faster-whisper"]
+not_uses = ["silero-vad", "webrtcvad"]
+readme = ["microphone", "speak", "voice", "listen", "listening"]
+search = "voice activity detection"
+fact = "You use {uses} and your README mentions \"{readme}\"."
+why = "It tells speech from silence, so recording stops at the right moment."
+evidence = ["voice activity", "vad", "speech detection"]
+
+[[rule]]
 id = "speech-to-text"
+kind = "tool"
 uses = ["speechrecognition", "pyaudio", "sounddevice"]
-not_uses = ["vosk", "openai-whisper", "faster-whisper", "whisper"]
+not_uses = ["vosk", "openai-whisper", "faster-whisper", "whisper", "onnx-asr", "openai", "whispercpp"]
 search = "offline speech recognition"
-fact = "You use {uses} to work with speech."
+fact = "You use {uses} to work with sound, and have no speech recognition library."
+why = "It turns speech into text on your own computer."
 evidence = ["speech recognition", "speech to text", "speech-to-text", "transcription", "asr"]
+not_mention = ["android", "ios"]
 
 [[rule]]
 id = "text-to-speech"
+kind = "tool"
 uses = ["pyttsx3", "gtts", "edge-tts"]
 search = "natural text to speech"
 fact = "You use {uses} to speak text aloud."
+why = "Newer voices sound much closer to a person."
 evidence = ["text to speech", "text-to-speech", "tts", "speech synthesis"]
 
-# --- Web backends ---------------------------------------------------------------------
+# --- AI in the project ---------------------------------------------------------------
+
+[[rule]]
+id = "desktop-automation"
+kind = "purpose"
+uses = ["uiautomation", "pyautogui", "pywinauto"]
+search = "desktop automation agent"
+fact = "You use {uses} to control other programs."
+why = "Others have solved finding buttons and checking that a click worked."
+evidence = ["desktop automation", "computer use", "computer-use", "gui automation", "gui agent", "ui automation"]
+
+[[rule]]
+id = "llm-evaluation"
+kind = "tool"
+uses = ["openai", "anthropic", "langchain", "llama-index", "litellm", "google-generativeai", "google-genai"]
+not_uses = ["deepeval", "ragas", "promptfoo", "langsmith", "langfuse"]
+search = "llm evaluation"
+fact = "You use {uses} and have no library that checks the quality of its answers."
+why = "It shows whether a new prompt or model made the answers better or worse."
+evidence = ["llm evaluation", "evaluation framework", "evaluating llm", "evals", "llm testing", "evaluate llm", "llm eval"]
+
+# --- Web backends --------------------------------------------------------------------
 
 [[rule]]
 id = "db-migrations"
+kind = "tool"
 uses = ["sqlalchemy", "flask-sqlalchemy", "sqlmodel"]
 not_uses = ["alembic", "flask-migrate"]
-search = "database schema migrations"
+search = "database migrations"
 language = "Python"
 fact = "You use {uses} but no migration tool."
-evidence = ["migration", "migrations"]
+why = "Migrations change a live database step by step without losing data."
+evidence = ["migration"]
+not_mention = ["flask", "django"]
+must_mention = ["sqlalchemy", "alembic"]
+
+[[rule]]
+id = "rate-limiting"
+kind = "tool"
+uses = ["fastapi", "flask", "django", "starlette", "express", "fastify", "koa"]
+not_uses = ["slowapi", "flask-limiter", "express-rate-limit", "fastapi-limiter", "django-ratelimit", "@fastify/rate-limit"]
+readme = ["login", "log in", "sign in", "authentication", "password"]
+search = "rate limiter"
+language = "main"
+fact = "You use {uses}, your README mentions \"{readme}\", and nothing in your libraries limits requests."
+why = "It slows down anyone guessing passwords or flooding the service."
+evidence = ["rate limit", "rate limiter", "rate limiting", "rate-limiting", "rate-limiter", "ratelimit"]
+must_mention = ["fastapi", "starlette", "asgi", "flask", "django", "express", "fastify", "koa", "middleware"]
+not_mention = ["llm", "openai"]
+
+[[rule]]
+id = "api-testing"
+kind = "tool"
+uses = ["fastapi"]
+not_uses = ["schemathesis", "tavern"]
+search = "openapi testing"
+fact = "You build an API with {uses}, which describes itself in the OpenAPI format."
+why = "These tools read that description and try unusual requests to find crashes."
+evidence = ["api testing", "test api", "openapi", "testing apis", "test your api"]
+must_mention = ["fuzzing", "fuzzer", "fuzz", "property based", "property-based", "contract testing"]
 
 [[rule]]
 id = "task-queue"
+kind = "tool"
 uses = ["fastapi", "flask", "django", "starlette"]
-readme = ["emails", "scheduled", "scheduler", "background job", "background task", "queue", "notification", "reminder"]
 not_uses = ["celery", "rq", "dramatiq", "huey", "apscheduler", "arq"]
+readme = ["send email", "sends email", "scheduled", "background job", "background task", "queue", "notification", "reminder"]
 search = "background task queue"
 language = "Python"
 fact = "You use {uses} and your README mentions \"{readme}\"."
+why = "Slow work runs afterwards, so people do not wait for it."
 evidence = ["task queue", "job queue", "background job", "background task", "scheduler"]
 
 [[rule]]
 id = "node-auth"
+kind = "tool"
 uses = ["express", "fastify", "koa"]
-readme = ["login", "log in", "sign in", "authentication", "user account"]
 not_uses = ["passport", "next-auth", "@auth/core", "lucia"]
+readme = ["login", "log in", "sign in", "authentication", "user account"]
 search = "node authentication library"
 fact = "You use {uses} and your README mentions \"{readme}\"."
+why = "Login code is easy to get wrong; a tested library avoids known holes."
 evidence = ["authentication", "auth", "login"]
 
-# --- Front ends ------------------------------------------------------------------------
-
-[[rule]]
-id = "react-components"
-uses = ["react"]
-not_uses = ["@mui/material", "antd", "@chakra-ui/react", "@mantine/core", "@radix-ui/react-dialog", "react-bootstrap", "@headlessui/react"]
-search = "ui component library"
-language = "TypeScript"
-fact = "You use {uses} with no component library."
-evidence = ["component", "design system", "ui kit", "ui library"]
-must_mention = ["react"]
+# --- Front ends ----------------------------------------------------------------------
 
 [[rule]]
 id = "react-forms"
+kind = "tool"
 uses = ["react"]
-readme = ["form", "sign up", "sign-up", "registration", "booking"]
 not_uses = ["react-hook-form", "formik", "@tanstack/react-form"]
+readme = ["contact form", "registration form", "sign up form", "sign-up form", "booking form", "intake form", "input form", "web form", "form validation"]
 search = "form validation"
 language = "TypeScript"
 fact = "You use {uses} and your README mentions \"{readme}\"."
+why = "It handles errors, required fields and typing without slowing the page."
 evidence = ["form"]
 must_mention = ["react"]
 
-# --- Desktop apps ------------------------------------------------------------------------
+# --- Desktop apps and graphics -------------------------------------------------------
+
+[[rule]]
+id = "motion-design"
+kind = "purpose"
+uses = ["wgpu", "skia-safe", "vello", "eframe", "bevy"]
+readme = ["motion", "animation", "timeline"]
+search = "motion graphics"
+fact = "You use {uses} and your README mentions \"{readme}\"."
+why = "Others in this field show how they handle timelines, easing and export."
+evidence = ["motion graphics", "motion design", "vector animation", "lottie", "animation editor"]
+
+[[rule]]
+id = "background-removal"
+kind = "purpose"
+not_uses = ["rembg"]
+readme = ["remove a background", "background removal", "remove background", "remove the background"]
+search = "background removal"
+fact = "Your README mentions \"{readme}\"."
+why = "A model finds the subject, so edges need less work by hand."
+evidence = ["background removal", "remove background", "removing background", "image matting", "remove image background"]
+
+[[rule]]
+id = "egui-widgets"
+kind = "tool"
+uses = ["egui", "eframe"]
+search = "immediate mode gui widgets"
+language = "Rust"
+fact = "You build your interface with {uses}."
+why = "Ready-made parts save drawing tables, docks and charts yourself."
+evidence = ["egui"]
 
 [[rule]]
 id = "desktop-updater"
+kind = "tool"
 uses = ["tauri", "@tauri-apps/api", "@tauri-apps/cli", "electron"]
 not_uses = ["tauri-plugin-updater", "@tauri-apps/plugin-updater", "electron-updater"]
 search = "desktop app auto update"
 fact = "You build a desktop app with {uses} and have no updater."
-evidence = ["auto update", "auto-update", "autoupdate", "automatic update", "updater"]
+why = "People get fixes without downloading the app again."
+evidence = ["auto update", "auto-update", "autoupdate", "automatic update", "updater", "auto updater", "auto-updater"]
+must_mention = ["update server", "release server", "updates server", "module", "plugin", "framework", "library"]
 
 [[rule]]
 id = "desktop-storage"
+kind = "tool"
 uses = ["tauri", "@tauri-apps/api", "electron"]
+not_uses = ["tauri-plugin-store", "@tauri-apps/plugin-store", "tauri-plugin-sql", "electron-store", "rusqlite", "sqlx", "dexie", "better-sqlite3"]
 readme = ["offline", "local-first", "local storage", "local data", "saved on"]
-not_uses = ["tauri-plugin-store", "@tauri-apps/plugin-store", "tauri-plugin-sql", "electron-store", "rusqlite", "sqlx"]
 search = "local storage for desktop apps"
 fact = "You build a desktop app with {uses} and your README mentions \"{readme}\"."
+why = "It keeps people's work safe on their own computer."
 evidence = ["storage", "persist", "persistence", "persistent", "database", "sqlite"]
+must_mention = ["electron", "tauri"]
 
-# --- Command-line tools -------------------------------------------------------------------
+# --- Command-line tools and data -----------------------------------------------------
 
 [[rule]]
 id = "cli-output"
+kind = "tool"
 languages = ["Python"]
 uses = ["click", "typer", "fire", "docopt"]
 not_uses = ["rich", "textual", "colorama"]
 search = "terminal formatting colors tables"
 language = "Python"
 fact = "You build a command-line tool with {uses}."
+why = "Clear colours and tables make output easier to read."
 evidence = ["terminal", "console", "cli"]
-
-# --- Data and machine learning ----------------------------------------------------------
 
 [[rule]]
 id = "dataframe-validation"
+kind = "tool"
 uses = ["pandas", "polars"]
 not_uses = ["pandera", "great-expectations", "pydantic"]
 search = "dataframe validation"
 language = "Python"
-fact = "You use {uses} and do not validate your data."
+fact = "You use {uses} and have no library that checks your data."
+why = "It catches missing or impossible values before they spoil results."
 evidence = ["validation", "validate", "schema"]
 must_mention = ["dataframe", "pandas", "polars"]
 
 [[rule]]
 id = "experiment-tracking"
+kind = "tool"
 uses = ["torch", "tensorflow", "scikit-learn", "keras", "xgboost", "lightgbm"]
 not_uses = ["mlflow", "wandb", "neptune", "comet-ml", "aim"]
 search = "machine learning experiment tracking"
 language = "Python"
-fact = "You train models with {uses} and track no experiments."
+fact = "You use {uses} and have no experiment tracker."
+why = "It records which settings gave which result."
 evidence = ["experiment"]
 
 [[rule]]
 id = "web-scraping"
-# Not requests or httpx: almost every project uses those, for many reasons.
+kind = "tool"
 uses = ["beautifulsoup4", "bs4", "selenium", "lxml", "mechanicalsoup"]
-readme = ["scrape", "scraper", "scraping", "crawl", "crawler", "crawling", "track price"]
 not_uses = ["playwright", "scrapy"]
+readme = ["scrape", "scraper", "scraping", "crawl", "crawler", "crawling", "track price"]
 search = "headless browser scraping"
 language = "Python"
 fact = "You use {uses} and your README mentions \"{readme}\"."
+why = "It reads pages that only appear after their scripts run."
 evidence = ["scraping", "scraper", "crawler", "crawling", "headless"]
 
-# --- What the project does, from its README -----------------------------------------------
+[[rule]]
+id = "deduplication"
+kind = "purpose"
+uses = ["pandas", "polars", "duckdb", "supabase", "sqlalchemy", "psycopg2", "psycopg"]
+not_uses = ["splink", "dedupe", "recordlinkage", "rapidfuzz"]
+readme = ["duplicate", "deduplicate", "deduplication", "deduplicated", "dedupe"]
+search = "record linkage"
+fact = "Your README mentions \"{readme}\"."
+why = "It finds the same person or business written in different ways."
+evidence = ["record linkage", "entity resolution", "deduplication", "deduplicate", "fuzzy matching"]
+
+# --- What the project is for, from its README ----------------------------------------
 
 [[rule]]
 id = "health-records"
-readme = ["patients", "patient record", "patient data", "medical record", "health record"]
+kind = "purpose"
+readme = ["patient intake", "patient record", "patient data", "medical record", "health record", "patients"]
 search = "electronic health records"
 fact = "Your README mentions \"{readme}\"."
+why = "These show how others store visits, medicines and referrals safely."
 evidence = ["health record", "medical record", "ehr", "emr", "patient"]
 
 [[rule]]
+id = "mobile-money"
+kind = "purpose"
+readme = ["mobile money", "momo", "paystack", "flutterwave", "m-pesa"]
+search = "mobile money"
+fact = "Your README mentions \"{readme}\"."
+why = "Libraries for these services already handle their requests and payment confirmations."
+evidence = ["mobile money", "momo", "paystack", "flutterwave", "mpesa", "m-pesa"]
+not_mention = ["upi", "paytm", "bkash", "gcash"]
+
+[[rule]]
+id = "payments"
+kind = "purpose"
+readme = ["payment gateway", "accept payment", "stripe", "checkout page", "at checkout"]
+search = "payment gateway integration"
+language = "main"
+fact = "Your README mentions \"{readme}\"."
+why = "It handles payment confirmations and refunds that are easy to get wrong."
+evidence = ["payment"]
+not_mention = ["upi", "paytm", "razorpay", "india", "usdt", "usdc", "crypto", "cryptocurrency", "bitcoin", "alipay", "wechat", "iran", "persian", "mobile money", "paystack"]
+
+[[rule]]
+id = "lead-generation"
+kind = "purpose"
+readme = ["lead generation", "lead-generation", "lead scoring"]
+search = "lead generation"
+fact = "Your README mentions \"{readme}\"."
+why = "Others show how they find, score and follow up possible customers."
+evidence = ["lead generation", "lead gen", "lead-generation", "sales lead", "lead scoring", "prospecting", "leads"]
+
+[[rule]]
+id = "map-data"
+kind = "purpose"
+readme = ["openstreetmap", "google maps", "google places", "overpass"]
+search = "openstreetmap api"
+fact = "Your README mentions \"{readme}\"."
+why = "Free map data can fill gaps when a paid map service is limited."
+evidence = ["overpass", "nominatim", "openstreetmap"]
+must_mention = ["api", "client", "wrapper", "query"]
+
+[[rule]]
 id = "delivery-routing"
+kind = "purpose"
 readme = ["food delivery", "delivery route", "delivery driver", "delivery rider", "deliveries", "courier", "logistics"]
 search = "delivery route optimization"
 fact = "Your README mentions \"{readme}\"."
+why = "It works out the shortest order of stops for drivers."
 evidence = ["route optimization", "route planning", "routing", "vehicle routing", "last mile"]
 
 [[rule]]
 id = "offline-sync"
-readme = ["offline"]
+kind = "purpose"
 languages = ["JavaScript", "TypeScript", "Python", "Dart"]
-search = "offline first data sync"
+not_uses = ["rxdb", "pouchdb", "yjs", "@electric-sql/client", "@automerge/automerge"]
+readme = ["offline-first", "offline first", "local-first", "sync offline", "offline sync"]
+search = "offline first sync"
 fact = "Your README mentions working \"{readme}\"."
-evidence = ["offline", "local first", "local-first"]
-
-[[rule]]
-id = "payments"
-readme = ["payment gateway", "accept payment", "mobile money", "momo", "paystack", "checkout page", "at checkout"]
-search = "payment gateway integration"
-fact = "Your README mentions \"{readme}\"."
-evidence = ["payment", "payments", "checkout"]
+why = "It joins up changes made on two devices while they were apart."
+evidence = ["offline first", "offline-first", "local first", "local-first"]
 
 [[rule]]
 id = "realtime-chat"
+kind = "purpose"
 readme = ["chat app", "chat room", "live chat", "group chat", "messaging app", "direct message"]
 search = "real time chat websocket"
 fact = "Your README mentions \"{readme}\"."
+why = "It shows how others handle lost connections and message order."
 evidence = ["chat"]
 
 [[rule]]
+id = "phone-numbers"
+kind = "tool"
+not_uses = ["phonenumbers", "libphonenumber-js", "google-libphonenumber"]
+readme = ["phone number"]
+search = "phone number validation"
+language = "main"
+fact = "Your README mentions \"{readme}\"."
+why = "It knows every country's number formats, so you need not write them."
+evidence = ["phone number", "libphonenumber"]
+
+[[rule]]
 id = "video-editing"
+kind = "tool"
 uses = ["moviepy", "ffmpeg-python", "opencv-python", "pillow"]
 readme = ["video", "clip", "reel", "subtitle", "caption"]
 search = "video editing automation"
 language = "Python"
 fact = "You use {uses} and your README mentions \"{readme}\"."
-evidence = ["video"]
+why = "It cuts, joins and captions clips from code."
+evidence = ["video editing", "video editor", "video generation", "video creation", "video processing", "edit video"]
 
-# --- Gaps every project can have --------------------------------------------------------
+# --- Good for almost any project: one search and one result between them -------------
 
 [[rule]]
 id = "python-tests"
+kind = "general"
 languages = ["Python"]
 missing = ["tests"]
 search = "testing framework"
 language = "Python"
 fact = "Your Python code has no tests folder or test files."
+why = "Tests show at once when a change breaks something."
 evidence = ["test", "testing"]
 
 [[rule]]
 id = "javascript-tests"
+kind = "general"
 languages = ["JavaScript", "TypeScript"]
-missing = ["tests"]
 uses = ["react", "vue", "svelte", "express", "next", "vite", "typescript"]
+missing = ["tests"]
 search = "javascript test runner"
 fact = "Your {uses} project has no test files."
+why = "Tests show at once when a change breaks something."
 evidence = ["test", "testing"]
+must_mention = ["javascript", "typescript", "js", "node"]
 
 [[rule]]
-id = "python-lint"
-languages = ["Python"]
+id = "php-lint"
+kind = "general"
+languages = ["PHP"]
 missing = ["lint"]
+search = "php static analysis"
+fact = "Your PHP project has no code checker set up."
+why = "It finds mistakes by reading the code, before a customer meets them."
+evidence = ["static analysis", "coding standard", "linter"]
+must_mention = ["php"]
+
 # No `language`: some of the best Python linters are written in Rust.
+[[rule]]
+id = "python-lint"
+kind = "general"
+languages = ["Python"]
+not_uses = ["ruff", "flake8", "pylint", "black", "pyflakes"]
+missing = ["lint"]
 search = "python linter formatter"
 fact = "Your Python project has no linter or formatter set up."
+why = "It finds mistakes and tidies the code before you run it."
 evidence = ["linter", "lint", "formatter", "code style"]
 must_mention = ["python"]
 
 [[rule]]
 id = "javascript-lint"
+kind = "general"
 languages = ["JavaScript", "TypeScript"]
-missing = ["lint"]
 uses = ["react", "vue", "svelte", "express", "next", "vite", "typescript"]
+not_uses = ["eslint", "oxlint", "@biomejs/biome", "prettier", "standard", "xo"]
+missing = ["lint"]
 search = "javascript linter formatter"
 fact = "Your {uses} project has no linter or formatter set up."
+why = "It finds mistakes and tidies the code before you run it."
 evidence = ["linter", "lint", "formatter"]
 must_mention = ["javascript", "typescript", "js", "ts", "jsx"]
+not_mention = ["html", "css"]
 
 [[rule]]
+id = "rust-checks"
+kind = "general"
+languages = ["Rust"]
+uses = ["serde", "anyhow", "tokio", "rayon", "clap", "image", "wgpu", "tauri", "rusqlite"]
+search = "cargo security audit"
+fact = "Your project is written in Rust and depends on other packages."
+why = "It warns about known security problems and licences in the packages you use."
+evidence = ["security", "vulnerabilities", "audit", "license", "advisory", "licenses"]
+must_mention = ["cargo", "rust"]
+
+# Many repos are tagged "github-actions" only because they use them.
+[[rule]]
 id = "python-ci"
-missing = ["ci"]
+kind = "general"
 uses = ["pytest"]
+missing = ["ci"]
 search = "github actions python"
 fact = "You use {uses} but nothing runs your tests automatically."
+why = "Your tests run by themselves on every change."
 evidence = ["github action", "continuous integration"]
-# Many repos are tagged "github-actions" only because they use them.
 must_mention = ["workflow", "template"]
 
 [[rule]]
 id = "javascript-ci"
-missing = ["ci"]
+kind = "general"
 uses = ["jest", "vitest", "mocha"]
+missing = ["ci"]
 search = "github actions node"
 fact = "You use {uses} but nothing runs your tests automatically."
+why = "Your tests run by themselves on every change."
 evidence = ["github action", "continuous integration"]
 must_mention = ["workflow", "template"]
+
+[[rule]]
+id = "react-components"
+kind = "general"
+uses = ["react"]
+not_uses = ["@mui/material", "antd", "@chakra-ui/react", "@mantine/core", "@radix-ui/react-dialog", "radix-ui", "class-variance-authority", "react-bootstrap", "@headlessui/react"]
+search = "ui component library"
+language = "TypeScript"
+fact = "You use {uses} with no component library."
+why = "Ready-made buttons and menus that already work with a keyboard."
+evidence = ["component", "design system", "ui kit", "ui library"]
+must_mention = ["react"]

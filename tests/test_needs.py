@@ -49,6 +49,10 @@ def test_no_shipped_rule_sends_a_library_name():
         assert not words & set(rule.uses), rule.id
 
 
+def test_every_shipped_rule_says_why_it_matters():
+    assert [r.id for r in load_rules() if not r.why] == []
+
+
 def test_every_shipped_rule_fact_fills_in_what_it_mentions():
     for rule in load_rules():
         if "{uses}" in rule.fact:
@@ -141,6 +145,45 @@ def test_every_condition_must_hold():
     assert find_needs(profile(dependencies={"pypdf"}, readme="merges files"), RULES) == []
 
 
+def test_closest_needs_come_first_and_general_ones_share_one_place():
+    text = "".join(
+        f"""
+[[rule]]
+id = "{name}"
+kind = "{kind}"
+languages = ["Python"]
+search = "{name}"
+fact = "f"
+evidence = ["e"]
+"""
+        for name, kind in [("g1", "general"), ("g2", "general"), ("t", "tool"), ("p", "purpose")]
+    )
+    assert [n.source for n in find_needs(profile(), parse_rules(text))] == ["p", "t", "g1"]
+
+
+def test_general_advice_is_for_the_main_language():
+    scripts = profile(languages=(("Rust", 70), ("Python", 19)), features=())
+    assert "python-lint" not in [n.source for n in find_needs(scripts, load_rules())]
+
+
+def test_a_linter_already_in_use_is_noticed():
+    p = profile((("TypeScript", 9),), dependencies={"react", "oxlint"}, features=("tests", "ci"))
+    assert "javascript-lint" not in [n.source for n in find_needs(p, load_rules())]
+
+
+def test_main_language_and_clash_words_follow_the_project():
+    rule = GOOD + 'language = "main"\nnot_mention = ["upi", "paytm"]\n'
+    p = profile((("PHP", 9),), dependencies={"pypdf"}, readme="takes upi")
+    [need] = find_needs(p, parse_rules(rule))
+    assert need.language == "PHP"
+    assert need.not_mention == ("paytm",)
+
+
+def test_unknown_kind():
+    with pytest.raises(RuleError, match="'kind' must be one of"):
+        parse_rules(GOOD + 'kind = "urgent"\n')
+
+
 def test_not_uses_blocks_a_rule():
     assert find_needs(profile(dependencies={"sqlalchemy", "alembic"}), RULES) == []
     assert [n.source for n in find_needs(profile(dependencies={"sqlalchemy"}), RULES)] == [
@@ -214,6 +257,8 @@ def test_find_mention(text, word, expected):
         ("real-time kpi summary", "realtime-chat"),
         ("run git checkout main", "payments"),
         ("written by the author", "node-auth"),
+        ("linked notes form named islands", "react-forms"),
+        ("handwritten carbon slips are lost", "ocr"),
     ],
 )
 def test_shipped_rules_ignore_misleading_words(readme, rule):
@@ -228,8 +273,8 @@ def test_shipped_rules_ignore_misleading_words(readme, rule):
         ("nurses register patients", "health-records"),
         ("a contact form", "react-forms"),
         ("a group chat for students", "realtime-chat"),
-        ("top up with paystack", "payments"),
-        ("handwritten notes", "ocr"),
+        ("top up with paystack", "mobile-money"),
+        ("reads scanned pages", "ocr"),
         ("login with email", "node-auth"),
     ],
 )

@@ -158,10 +158,15 @@ answers means nothing is sent.
 **Rules.** Built-in rules live in `src/repoclue/data/needs.toml` and are
 checked against the project's languages, libraries, README words and missing
 features (such as no tests or no linter). A rule never puts a library's name
-in the search words; it searches for what the library is for.
+in the search words; it searches for what the library is for. Needs closest
+to what your project is for are searched first. Advice that fits almost any
+project, such as a linter, gets at most one search and one result.
 
 **Results.** Forks, archived repos, the project itself, libraries the project
-already uses and duplicates are removed. At most five repos are shown. Every
+already uses and duplicates are removed. So are adult content and, for the
+built-in rules, repos with fewer than 10 stars or made only for a platform your
+project does not use. At most five repos are shown, picked to help in different
+ways, each with a line on why it matters. Every
 repo must have a true reason with two halves: a fact about your project and a
 fact from the repo's own description or topics. If no repo has one, RepoClue
 says so instead of padding the list.

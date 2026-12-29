@@ -13,11 +13,23 @@ from importlib import resources
 from repoclue.project_scan import SUPPORTING_LANGUAGES, ProjectProfile, normalise
 
 MAX_SEARCHES = 5  # the most searches one `match` run may send
+MAX_GENERAL_SEARCHES = 1  # linters and the like fit any project, so they get one place
+
+# How closely a rule is tied to this project. Closest first: that is the search order.
+PURPOSE = "purpose"  # what the project is for, such as health records
+TOOL = "tool"  # something specific its libraries lack, such as database migrations
+GENERAL = "general"  # good for almost any project, such as a linter
+KINDS = (PURPOSE, TOOL, GENERAL)
+USER_NEED = "--need"  # the source of a need the user typed
+
+MAIN_LANGUAGE = "main"  # in a rule, `language = "main"` means the project's own language
 
 FEATURES = {"tests", "ci", "lint", "docs", "license", "docker"}
 _REQUIRED = {"id", "search", "fact", "evidence"}
-_LISTS = {"languages", "uses", "not_uses", "readme", "missing", "evidence", "must_mention"}
-_ALLOWED = _REQUIRED | _LISTS | {"language"}
+_LISTS = {"languages", "uses", "not_uses", "readme", "missing", "evidence"}
+_LISTS |= {"must_mention", "not_mention"}
+_TEXTS = _REQUIRED - {"evidence"} | {"language", "kind", "why"}
+_ALLOWED = _LISTS | _TEXTS
 
 # Small words that say nothing about what a repo does, left out of the evidence
 # taken from a --need such as "read scanned PDFs".
@@ -42,6 +54,9 @@ class Rule:
     readme: tuple[str, ...] = ()
     missing: tuple[str, ...] = ()
     must_mention: tuple[str, ...] = ()
+    not_mention: tuple[str, ...] = ()
+    kind: str = TOOL
+    why: str = ""
 
 
 @dataclass(frozen=True)
@@ -54,6 +69,9 @@ class Need:
     evidence: tuple[str, ...]  # a result must mention one of these; checked locally
     source: str  # the rule's id, or "--need"
     must_mention: tuple[str, ...] = ()  # if set, a result must mention one of these too
+    not_mention: tuple[str, ...] = ()  # a result that mentions one of these is not shown
+    kind: str = PURPOSE
+    why: str = ""  # why this helps, in plain words, for someone who has not heard of it
 
 
 class RuleError(ValueError):
@@ -74,11 +92,13 @@ def _rule_from(raw: object, index: int) -> Rule:
         value = raw[key]
         if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
             raise RuleError(f"Rule {name}: '{key}' must be a list of words.")
-    for key in ("id", "search", "fact", "language"):
+    for key in sorted(_TEXTS):
         if key in raw and not (isinstance(raw[key], str) and raw[key].strip()):
             raise RuleError(f"Rule {name}: '{key}' must be text.")
     if not raw["evidence"]:
         raise RuleError(f"Rule {name}: 'evidence' needs at least one word.")
+    if raw.get("kind", TOOL) not in KINDS:
+        raise RuleError(f"Rule {name}: 'kind' must be one of {', '.join(KINDS)}.")
     if set(raw.get("missing", [])) - FEATURES:
         raise RuleError(f"Rule {name}: 'missing' can only use {', '.join(sorted(FEATURES))}.")
     if not any(k in raw for k in ("languages", "uses", "readme", "missing")):
@@ -103,6 +123,9 @@ def _rule_from(raw: object, index: int) -> Rule:
         readme=tuple(r.lower() for r in raw.get("readme", [])),
         missing=tuple(raw.get("missing", [])),
         must_mention=tuple(m.lower() for m in raw.get("must_mention", [])),
+        not_mention=tuple(m.lower() for m in raw.get("not_mention", [])),
+        kind=raw.get("kind", TOOL),
+        why=raw.get("why", "").strip(),
     )
 
 
@@ -143,13 +166,23 @@ def find_mention(text: str, word: str) -> str | None:
     return found.group() if found else None
 
 
+def _code_language(profile: ProjectProfile) -> str | None:
+    """The language the project is written in, or None if it is only pages or scripts."""
+    language = profile.main_language
+    return None if language in SUPPORTING_LANGUAGES else language
+
+
 def _first(found: list[str]) -> str:
     return found[0] if found else ""
 
 
 def apply_rule(rule: Rule, profile: ProjectProfile) -> Need | None:
     """The search this rule asks for, or None if the project does not fit it."""
-    if rule.languages and not set(rule.languages) & profile.language_names:
+    if rule.kind == GENERAL:  # a Rust project with a few Python scripts wants Rust advice
+        languages = {profile.main_language}
+    else:
+        languages = profile.language_names
+    if rule.languages and not set(rule.languages) & languages:
         return None
     used = [u for u in rule.uses if u in profile.dependencies]
     if rule.uses and not used:
@@ -164,11 +197,17 @@ def apply_rule(rule: Rule, profile: ProjectProfile) -> Need | None:
     fact = rule.fact.replace("{uses}", _first(used)).replace("{readme}", _first(said))
     return Need(
         search=rule.search,
-        language=rule.language,
+        language=_code_language(profile) if rule.language == MAIN_LANGUAGE else rule.language,
         fact=fact,
         evidence=rule.evidence,
         source=rule.id,
         must_mention=rule.must_mention,
+        # A project that mentions UPI itself should still be shown UPI tools.
+        not_mention=tuple(
+            w for w in rule.not_mention if find_mention(profile.readme_text, w) is None
+        ),
+        kind=rule.kind,
+        why=rule.why,
     )
 
 
@@ -178,25 +217,27 @@ def need_from_text(text: str, profile: ProjectProfile) -> Need:
     evidence = tuple(dict.fromkeys(w for w in words if len(w) >= 3 and w not in _STOP_WORDS))
     # "pdfs" should find "PDF": also accept each word without a final "s".
     evidence = tuple(w[:-1] if len(w) > 3 and w.endswith("s") else w for w in evidence)
-    language = profile.main_language
     return Need(
         search=" ".join(text.split()),
-        language=language if language not in SUPPORTING_LANGUAGES else None,
+        language=_code_language(profile),
         fact=f'You asked for "{" ".join(text.split())}".',
         evidence=evidence or tuple(words),
-        source="--need",
+        source=USER_NEED,
     )
 
 
 def find_needs(
     profile: ProjectProfile, rules: list[Rule], user_needs: list[str] = ()
 ) -> list[Need]:
-    """Up to MAX_SEARCHES needs: the user's own first, then rules in file order."""
+    """Up to MAX_SEARCHES needs: the user's own first, then the most specific rules.
+
+    Rules of the same kind keep their order in the file.
+    """
     needs = [need_from_text(t, profile) for t in user_needs if t.strip()]
-    for rule in rules:
-        need = apply_rule(rule, profile)
-        if need is not None:
-            needs.append(need)
+    found = [need for rule in rules if (need := apply_rule(rule, profile)) is not None]
+    found.sort(key=lambda need: KINDS.index(need.kind))
+    general = [need for need in found if need.kind == GENERAL]
+    needs += [need for need in found if need.kind != GENERAL] + general[:MAX_GENERAL_SEARCHES]
     unique: list[Need] = []
     seen: set[tuple[str, str | None]] = set()
     for need in needs:

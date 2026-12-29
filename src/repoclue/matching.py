@@ -8,10 +8,11 @@ half is never shown, however popular it is. Nothing here touches the internet.
 
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from repoclue.needs import Need
+from repoclue.needs import GENERAL, PURPOSE, TOOL, USER_NEED, Need
 from repoclue.project_scan import ProjectProfile, normalise
 from repoclue.repo_report import ACTIVE, ACTIVE_DAYS, QUIET
 
@@ -34,11 +35,31 @@ WEIGHTS = {
     "stars_cap": 4.0,
     # It has a licence, so the project could actually use it.
     "has_license": 1.0,
+    # How closely the need is tied to this project (see KINDS in needs.py).
+    PURPOSE: 3.0,
+    TOOL: 2.0,
+    GENERAL: 0.0,
+    # Each result already chosen for a need makes the next one for it worth this
+    # share of its score, so five results do not become five versions of one thing.
+    "repeat_share": 0.7,
 }
+MIN_STARS = 10  # a small sign that someone besides the author has tried it
 MIN_SCORE = 6.0  # below this a result is too weak to show
 MAX_RESULTS = 5  # the most results shown
-MAX_PER_NEED = 2  # so one search cannot fill the list (more allowed when there are few searches)
+MAX_PER_NEED = 3  # past this, more of the same does not help anyone
+MAX_GENERAL_RESULTS = 1  # linters and the like fit any project, so they get one place
 MAX_EVIDENCE_COUNTED = 3
+
+# A repo whose description names one of these is made for people who use it, so it
+# is only shown to a project that uses it too (or that shares another one it names).
+PLATFORMS = (
+    "react", "vue", "angular", "svelte", "jquery", "laravel", "symfony", "wordpress",
+    "typo3", "filamentphp", "drupal", "magento",
+    "django", "flask", "rails", "spring", "flutter", "react native", "cordova", "ionic",
+    "android", "ios", "electron", "tauri", "unity", "minecraft", "blender", "anki",
+)  # fmt: skip
+# Never suggested unless the user typed the word in --need.
+ADULT_WORDS = ("nsfw", "hentai", "exhentai", "porn", "pornhub", "xxx", "onlyfans", "adult content")
 
 
 @dataclass(frozen=True)
@@ -63,8 +84,13 @@ def _has_word(text: str, word: str) -> bool:
     return re.search(rf"(?<!\w){re.escape(word)}s?(?!\w)", text) is not None
 
 
-def _topic_words(topics: list[str]) -> str:
-    return " ".join(t.replace("-", " ") for t in topics)
+def _topic_with(topics: list[str], word: str) -> str | None:
+    """The first topic that carries `word`, whether it is written with "-" or a space."""
+    for topic in topics:
+        lower = topic.lower()
+        if _has_word(lower, word) or _has_word(lower.replace("-", " "), word):
+            return topic
+    return None
 
 
 def _text(value: object) -> str:
@@ -74,20 +100,27 @@ def _text(value: object) -> str:
 def repo_fact(repo: dict, evidence: tuple[str, ...]) -> tuple[str | None, int, bool]:
     """(the repo half of the reason, evidence words found, found in topics).
 
-    The fact quotes the repo's own description when it carries the evidence,
-    otherwise names the matching topic. None means there is no true reason.
+    The fact quotes the repo's own description. If only a topic carries the
+    evidence, it names that topic too. None means there is no true reason.
     """
     description = _text(repo.get("description")).strip()
     topics = [t for t in repo.get("topics") or [] if isinstance(t, str)]
     in_description = [w for w in evidence if _has_word(description.lower(), w)]
-    in_topics = [w for w in evidence if _has_word(_topic_words(topics).lower(), w)]
+    in_topics = [w for w in evidence if _topic_with(topics, w)]
     found = len(set(in_description) | set(in_topics))
     if in_description:
         return f'This repo: "{description}"', found, bool(in_topics)
     if in_topics:
-        topic = next(t for t in topics if _has_word(t.replace("-", " ").lower(), in_topics[0]))
+        topic = _topic_with(topics, in_topics[0])
+        if description:
+            return f'This repo, tagged "{topic}": "{description}"', found, True
         return f'This repo is tagged "{topic}".', found, True
     return None, 0, False
+
+
+def _stars(repo: dict) -> int:
+    stars = repo.get("stargazers_count")
+    return stars if isinstance(stars, int) else 0
 
 
 def _activity(repo: dict, now: datetime) -> str:
@@ -99,12 +132,11 @@ def _activity(repo: dict, now: datetime) -> str:
 
 
 def score(found: int, in_topics: bool, rank: int, total: int, repo: dict, activity: str) -> float:
-    stars = repo.get("stargazers_count") if isinstance(repo.get("stargazers_count"), int) else 0
     points = WEIGHTS["evidence_word"] * min(found, MAX_EVIDENCE_COUNTED)
     points += WEIGHTS["evidence_topic"] if in_topics else 0
     points += WEIGHTS["github_rank"] * (total - rank) / max(total, 1)
     points += WEIGHTS["active"] if activity == ACTIVE else 0
-    points += min(WEIGHTS["stars_cap"], WEIGHTS["stars_per_tenfold"] * math.log10(stars + 1))
+    points += min(WEIGHTS["stars_cap"], WEIGHTS["stars_per_tenfold"] * math.log10(_stars(repo) + 1))
     points += WEIGHTS["has_license"] if repo.get("license") else 0
     return round(points, 2)
 
@@ -115,6 +147,46 @@ def is_excluded(repo: dict, profile: ProjectProfile) -> bool:
         return True
     name = normalise(_text(repo.get("full_name")).rpartition("/")[2])
     return not name or name in profile.dependencies or name in profile.own_names
+
+
+def _is_adult(repo: dict, need: Need) -> bool:
+    words = tuple(w for w in ADULT_WORDS if not _has_word(need.search.lower(), w))
+    name = re.sub(r"[-_/.]", " ", _text(repo.get("full_name")).lower())
+    return repo_fact(repo, words)[0] is not None or any(_has_word(name, w) for w in words)
+
+
+def _for_other_platform(repo: dict, profile: ProjectProfile) -> bool:
+    """True if the repo's description is only about platforms the project does not use."""
+    description = _text(repo.get("description")).lower()
+    named = [p for p in PLATFORMS if _has_word(description, p)]
+    used = (
+        p
+        for p in named
+        if p.replace(" ", "-") in profile.dependencies or _has_word(profile.readme_text, p)
+    )
+    return bool(named) and not any(used)
+
+
+def _choose(candidates: list[Match]) -> list[Match]:
+    """Pick a varied set: after each pick, more of the same need is worth less."""
+    chosen: list[Match] = []
+    left = list(candidates)
+    per_need: Counter[str] = Counter()
+
+    def worth(match: Match) -> float:
+        return match.score * WEIGHTS["repeat_share"] ** per_need[match.need.search]
+
+    while left and len(chosen) < MAX_RESULTS:
+        best = max(left, key=worth)
+        chosen.append(best)
+        left.remove(best)
+        per_need[best.need.search] += 1
+        limit = MAX_GENERAL_RESULTS if best.need.kind == GENERAL else MAX_PER_NEED
+        if best.need.source == USER_NEED:
+            limit = MAX_RESULTS  # they asked for exactly this
+        if per_need[best.need.search] >= limit:
+            left = [m for m in left if m.need.search != best.need.search]
+    return chosen
 
 
 def rank_matches(
@@ -129,25 +201,33 @@ def rank_matches(
         for rank, repo in enumerate(repos):
             if not isinstance(repo, dict) or is_excluded(repo, profile):
                 continue
+            if _is_adult(repo, need):
+                continue
+            if need.source != USER_NEED and (
+                _stars(repo) < MIN_STARS or _for_other_platform(repo, profile)
+            ):
+                continue
             fact, found, in_topics = repo_fact(repo, need.evidence)
             if fact is None:
                 continue  # no true reason, so it is not shown
             if need.must_mention and repo_fact(repo, need.must_mention)[0] is None:
                 continue  # the right kind of repo, but for another technology
+            if need.not_mention and repo_fact(repo, need.not_mention)[0] is not None:
+                continue  # it clashes with the project, such as another country's payments
             activity = _activity(repo, now)
             points = score(found, in_topics, rank, len(repos), repo, activity)
             if points < MIN_SCORE:
                 continue
+            points += WEIGHTS[need.kind]  # after the bar: it changes the order, not the standard
             full_name = _text(repo.get("full_name"))
             key = full_name.lower()
             if key in best and best[key].score >= points:
                 continue  # found by two searches: keep the better reason
-            stars = repo.get("stargazers_count")
             best[key] = Match(
                 full_name=full_name,
                 url=_text(repo.get("html_url")),
                 description=_text(repo.get("description")),
-                stars=stars if isinstance(stars, int) else 0,
+                stars=_stars(repo),
                 language=_text(repo.get("language")),
                 activity=activity,
                 need=need,
@@ -155,16 +235,4 @@ def rank_matches(
                 score=points,
             )
 
-    # With 1 search all 5 places can go to it; with 3 searches, 2 each.
-    cap = max(MAX_PER_NEED, math.ceil(MAX_RESULTS / max(len(searches), 1)))
-    chosen: list[Match] = []
-    per_need: dict[str, int] = {}
-    for match in sorted(best.values(), key=lambda m: m.score, reverse=True):
-        key = match.need.search
-        if per_need.get(key, 0) >= cap:
-            continue
-        per_need[key] = per_need.get(key, 0) + 1
-        chosen.append(match)
-        if len(chosen) == MAX_RESULTS:
-            break
-    return chosen
+    return _choose(list(best.values()))

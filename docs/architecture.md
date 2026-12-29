@@ -125,6 +125,9 @@ display.py     format_matches()  reason, stars, language, activity, link
 - **Scoring weights live in one place** (`matching.WEIGHTS`) so they can be
   adjusted without reading the filter code. Evidence and topic matches count
   most; stars, activity, licence and GitHub's rank only break ties.
+- **`match` picks a varied set.** Each result chosen for a need makes the next
+  one for that need worth less, and general advice (a linter, tests, CI) gets one
+  place, because what fits every project says little about this one.
 
 ## Dependencies
 

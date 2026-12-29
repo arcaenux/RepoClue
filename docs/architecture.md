@@ -85,6 +85,7 @@ project_scan.py scan_project()   walk names/extensions; open only README and
                                  dependency files; skip tokens, source code,
                                  .git, node_modules, venvs and build folders
 needs.py       find_needs()      --need text first, then needs.toml rules
+                                 and subjects.toml, closest needs first
 display.py     format_profile()  show what was learned, on this computer only
 display.py     format_plan()     show exact search words + ask "Search GitHub now?"
                                  (--yes skips the question; piped input sends nothing)
@@ -125,6 +126,9 @@ display.py     format_matches()  reason, stars, language, activity, link
 - **Scoring weights live in one place** (`matching.WEIGHTS`) so they can be
   adjusted without reading the filter code. Evidence and topic matches count
   most; stars, activity, licence and GitHub's rank only break ties.
+- **`match` picks a varied set.** Each result chosen for a need makes the next
+  one for that need worth less, and general advice (a linter, tests, CI) gets one
+  place, because what fits every project says little about this one.
 
 ## Dependencies
 

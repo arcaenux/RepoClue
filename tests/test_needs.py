@@ -7,11 +7,12 @@ import pytest
 from repoclue.needs import (
     MAX_SEARCHES,
     RuleError,
+    find_mention,
     find_needs,
     load_rules,
-    mentions,
     need_from_text,
     parse_rules,
+    parse_subjects,
 )
 from repoclue.project_scan import ProjectProfile
 
@@ -49,12 +50,76 @@ def test_no_shipped_rule_sends_a_library_name():
         assert not words & set(rule.uses), rule.id
 
 
+def test_every_shipped_rule_says_why_it_matters():
+    assert [r.id for r in load_rules() if not r.why] == []
+
+
 def test_every_shipped_rule_fact_fills_in_what_it_mentions():
     for rule in load_rules():
         if "{uses}" in rule.fact:
             assert rule.uses, rule.id
         if "{readme}" in rule.fact:
             assert rule.readme, rule.id
+
+
+# --- Subjects: what a README is mostly about --------------------------------------------------
+
+SUBJECTS = parse_subjects(
+    """
+[churches]
+search = "church management"
+readme = ["church", "sermon"]
+evidence = ["church"]
+
+[budgeting]
+search = "personal finance budget"
+readme = ["budget", "expense"]
+evidence = ["budget"]
+
+[recipes]
+search = "recipe manager"
+readme = ["recipe"]
+evidence = ["recipe"]
+"""
+)
+FILLER = "words " * 200  # longer than a README's opening
+
+
+def subject_ids(readme, rules=SUBJECTS):
+    return [n.source for n in find_needs(profile(readme=readme), rules)]
+
+
+def test_a_subject_in_the_opening_counts():
+    [need] = find_needs(profile(readme="a website for a church in accra"), SUBJECTS)
+    assert need.fact == 'Your README mentions "church" near the start.'
+    assert (need.search, need.language, need.kind) == ("church management", "Python", "subject")
+    assert need.why
+
+
+def test_a_passing_mention_does_not_count():
+    assert subject_ids(FILLER + "tested in a church") == []
+
+
+def test_one_repeated_word_is_not_enough_after_the_opening():
+    assert subject_ids(FILLER + "request budget, daily budget, api budgets") == []
+    assert subject_ids(FILLER + "set a budget, add an expense, see your budget") == ["budgeting"]
+
+
+def test_at_most_two_subjects_strongest_first():
+    text = "a recipe app. recipes, more recipes, for a church and its budget and expense and budget"
+    assert subject_ids(text) == ["budgeting", "recipes"]
+
+
+def test_a_closer_rule_replaces_a_subject():
+    closer = GOOD.replace('uses = ["pypdf"]', 'readme = ["sermon"]\nkind = "purpose"')
+    closer = closer.replace("{uses}", "x").replace('["ocr"]', '["church"]')
+    assert subject_ids("church sermon notes", parse_rules(closer) + SUBJECTS) == ["x"]
+
+
+@pytest.mark.parametrize("text", ['[a]\nsearch = "x"', "a = 1", "[a"])
+def test_subject_mistakes(text):
+    with pytest.raises(RuleError, match="[Ss]ubject"):
+        parse_subjects(text)
 
 
 # --- Mistakes in a rules file give clear messages --------------------------------------------
@@ -104,7 +169,7 @@ RULES = parse_rules(
 [[rule]]
 id = "pdf-ocr"
 uses = ["pypdf", "pdfplumber"]
-readme = ["scan", "ocr"]
+readme = ["scanned", "ocr"]
 search = "pdf ocr"
 language = "Python"
 fact = "You use {uses} and your README mentions \\"{readme}\\"."
@@ -132,13 +197,52 @@ evidence = ["test"]
 def test_rule_fills_in_what_was_found():
     needs = find_needs(profile(dependencies={"pdfplumber"}, readme="reads scanned files"), RULES)
     assert [n.source for n in needs] == ["pdf-ocr"]
-    assert needs[0].fact == 'You use pdfplumber and your README mentions "scan".'
+    assert needs[0].fact == 'You use pdfplumber and your README mentions "scanned".'
     assert needs[0].language == "Python"
 
 
 def test_every_condition_must_hold():
     # Uses pypdf, but the README never mentions scanning.
     assert find_needs(profile(dependencies={"pypdf"}, readme="merges files"), RULES) == []
+
+
+def test_closest_needs_come_first_and_general_ones_share_one_place():
+    text = "".join(
+        f"""
+[[rule]]
+id = "{name}"
+kind = "{kind}"
+languages = ["Python"]
+search = "{name}"
+fact = "f"
+evidence = ["e"]
+"""
+        for name, kind in [("g1", "general"), ("g2", "general"), ("t", "tool"), ("p", "purpose")]
+    )
+    assert [n.source for n in find_needs(profile(), parse_rules(text))] == ["p", "t", "g1"]
+
+
+def test_general_advice_is_for_the_main_language():
+    scripts = profile(languages=(("Rust", 70), ("Python", 19)), features=())
+    assert "python-lint" not in [n.source for n in find_needs(scripts, load_rules())]
+
+
+def test_a_linter_already_in_use_is_noticed():
+    p = profile((("TypeScript", 9),), dependencies={"react", "oxlint"}, features=("tests", "ci"))
+    assert "javascript-lint" not in [n.source for n in find_needs(p, load_rules())]
+
+
+def test_main_language_and_clash_words_follow_the_project():
+    rule = GOOD + 'language = "main"\nnot_mention = ["upi", "paytm"]\n'
+    p = profile((("PHP", 9),), dependencies={"pypdf"}, readme="takes upi")
+    [need] = find_needs(p, parse_rules(rule))
+    assert need.language == "PHP"
+    assert need.not_mention == ("paytm",)
+
+
+def test_unknown_kind():
+    with pytest.raises(RuleError, match="'kind' must be one of"):
+        parse_rules(GOOD + 'kind = "urgent"\n')
 
 
 def test_not_uses_blocks_a_rule():
@@ -184,11 +288,57 @@ def test_same_search_is_not_sent_twice():
 @pytest.mark.parametrize(
     ("text", "word", "expected"),
     [
-        ("reads scanned files", "scan", True),
-        ("telescan", "scan", False),
-        ("hey vicky", "hey ", True),
-        ("they said", "hey ", False),
+        ("reads scanned files", "scanned", "scanned"),
+        ("reads scanned files", "scan", None),
+        ("telescan", "scan", None),
+        ("scanbox reads files", "scan", None),
+        ("two contact forms", "form", "forms"),
+        ("see format.ts", "form", None),
+        ("offline-first app", "offline", "offline"),
+        ("a non-medical service", "medical", None),
+        ("they said", "hey", None),
     ],
 )
-def test_mentions_matches_the_start_of_words(text, word, expected):
-    assert mentions(text, word) is expected
+def test_find_mention(text, word, expected):
+    assert find_mention(text, word) == expected
+
+
+# --- The shipped rules on README sentences that once started a wrong search -------------------
+
+
+@pytest.mark.parametrize(
+    ("readme", "rule"),
+    [
+        ('manual "run now" triggers via github actions dispatch', "delivery-routing"),
+        ("email delivery: the sender is controlled by email settings", "delivery-routing"),
+        ("opened pr #2 in someone/food-delivery-and-logistics-", "delivery-routing"),
+        ("an educational prototype, not a medical service", "health-records"),
+        ("finds hair salons, private clinics and restaurants", "health-records"),
+        ("runner.ts, format.ts, validation.ts", "react-forms"),
+        ("real-time kpi summary", "realtime-chat"),
+        ("run git checkout main", "payments"),
+        ("written by the author", "node-auth"),
+        ("linked notes form named islands", "react-forms"),
+        ("handwritten carbon slips are lost", "ocr"),
+    ],
+)
+def test_shipped_rules_ignore_misleading_words(readme, rule):
+    p = profile(dependencies={"react", "express"}, readme=readme)
+    assert rule not in [n.source for n in find_needs(p, load_rules())]
+
+
+@pytest.mark.parametrize(
+    ("readme", "rule"),
+    [
+        ("a food delivery app", "delivery-routing"),
+        ("nurses register patients", "health-records"),
+        ("a contact form", "react-forms"),
+        ("a group chat for students", "realtime-chat"),
+        ("top up with paystack", "mobile-money"),
+        ("reads scanned pages", "ocr"),
+        ("login with email", "node-auth"),
+    ],
+)
+def test_shipped_rules_still_find_real_needs(readme, rule):
+    p = profile(dependencies={"react", "express"}, readme=readme)
+    assert rule in [n.source for n in find_needs(p, load_rules())]

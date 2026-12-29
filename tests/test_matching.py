@@ -1,9 +1,10 @@
 """Filtering and ranking search results, and the rule that every result has a true reason."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 
-from repoclue.matching import MAX_RESULTS, WEIGHTS, rank_matches, repo_fact
-from repoclue.needs import Need
+from repoclue.matching import MAX_PER_NEED, MAX_RESULTS, WEIGHTS, rank_matches, repo_fact
+from repoclue.needs import GENERAL, TOOL, USER_NEED, Need
 from repoclue.project_scan import ProjectProfile
 
 NOW = datetime(2026, 12, 28, tzinfo=UTC)
@@ -55,7 +56,7 @@ def test_topic_can_be_the_repo_fact():
     fact, found, in_topics = repo_fact(
         repo("a/b", "A tool", topics=["text-recognition"]), OCR.evidence
     )
-    assert fact == 'This repo is tagged "text-recognition".'
+    assert fact == 'This repo, tagged "text-recognition": "A tool"'
     assert (found, in_topics) == (1, True)
 
 
@@ -63,6 +64,16 @@ def test_no_true_reason_means_not_shown():
     # Popular, but nothing in its description or topics is about OCR.
     famous = repo("big/pdf-kit", "The best PDF toolkit", stars=90_000)
     assert rank_matches(PROFILE, [(OCR, [famous])], NOW) == []
+
+
+def test_must_mention_needs_both_the_need_and_the_technology():
+    forms = Need("form validation", None, "f", ("form",), "react-forms", ("react",))
+    repos = [
+        repo("a/both", "Form validation", topics=["react"]),
+        repo("a/other-framework", "Form validation for Vue"),
+        repo("a/no-forms", "A React router"),
+    ]
+    assert [m.full_name for m in rank_matches(PROFILE, [(forms, repos)], NOW)] == ["a/both"]
 
 
 def test_word_must_be_whole():
@@ -90,7 +101,7 @@ def test_found_by_two_searches_is_shown_once():
 
 
 def test_better_evidence_and_activity_rank_first():
-    weak = repo("a/weak", "OCR helper", stars=5, pushed_at="2020-01-01T00:00:00Z")
+    weak = repo("a/weak", "OCR helper", stars=15, pushed_at="2020-01-01T00:00:00Z")
     strong = repo("a/strong", "OCR with Tesseract and text recognition", topics=["ocr"])
     names = [m.full_name for m in rank_matches(PROFILE, [(OCR, [weak, strong])], NOW)]
     assert names == ["a/strong", "a/weak"]
@@ -117,9 +128,68 @@ def test_at_most_five_and_spread_across_searches():
     assert max(per_search) <= 2
 
 
-def test_one_search_can_fill_all_places():
-    matches = rank_matches(PROFILE, [(OCR, [repo(f"a/r{j}", "OCR tool") for j in range(8)])], NOW)
-    assert len(matches) == MAX_RESULTS
+def test_only_a_typed_need_can_fill_all_places():
+    repos = [repo(f"a/r{j}", "OCR tool") for j in range(8)]
+    typed = Need("ocr", None, 'You asked for "ocr".', ("ocr",), USER_NEED)
+    assert len(rank_matches(PROFILE, [(typed, repos)], NOW)) == MAX_RESULTS
+    assert len(rank_matches(PROFILE, [(OCR, repos)], NOW)) == MAX_PER_NEED
+
+
+def test_general_advice_gets_one_place():
+    lint = Need("linter", None, "No linter.", ("linter",), "python-lint", kind=GENERAL)
+    repos = [repo(f"a/lint{j}", "A linter", stars=50_000) for j in range(4)]
+    matches = rank_matches(PROFILE, [(lint, repos), (OCR, [repo("a/ocr", "OCR tool")])], NOW)
+    assert [m.need.source for m in matches] == ["pdf-ocr", "python-lint"]
+
+
+def test_a_second_need_beats_more_of_the_same():
+    tables = Need("tables", None, "f", ("table",), "pdf-tables", kind=TOOL)
+    strong = [repo(f"a/ocr{j}", "OCR tool", stars=5000) for j in range(3)]
+    matches = rank_matches(PROFILE, [(OCR, strong), (tables, [repo("a/t", "Reads tables")])], NOW)
+    assert [m.need.source for m in matches][:2] == ["pdf-ocr", "pdf-tables"]
+
+
+def test_closeness_to_the_project_does_not_lower_the_bar():
+    tiny = repo("a/tiny", "ocr", stars=12, license=None, pushed_at="2019-01-01T00:00:00Z")
+    others = [repo(f"x/{i}") for i in range(9)]
+    assert rank_matches(PROFILE, [(OCR, [*others, tiny])], NOW) == []
+
+
+def test_repos_nobody_has_tried_are_not_suggested():
+    assert rank_matches(PROFILE, [(OCR, [repo("a/new", "OCR tool", stars=2)])], NOW) == []
+
+
+def test_repos_for_a_platform_the_project_does_not_use_are_dropped():
+    repos = [
+        repo("a/laravel", "OCR for Laravel"),
+        repo("a/plain", "OCR for everyone"),
+    ]
+    assert [m.full_name for m in rank_matches(PROFILE, [(OCR, repos)], NOW)] == ["a/plain"]
+    uses_it = replace(PROFILE, readme_text="a laravel shop")
+    assert len(rank_matches(uses_it, [(OCR, repos)], NOW)) == 2
+
+
+def test_clashing_repos_are_dropped():
+    pay = Need("payment gateway", None, "f", ("payment",), "payments", not_mention=("upi",))
+    repos = [repo("a/upi", "UPI payment gateway"), repo("a/any", "Payment gateway")]
+    assert [m.full_name for m in rank_matches(PROFILE, [(pay, repos)], NOW)] == ["a/any"]
+
+
+def test_adult_repos_are_never_suggested():
+    repos = [
+        repo("a/one", "OCR tool", topics=["nsfw"]),
+        repo("a/hentai-reader", "OCR tool"),
+        repo("a/fine", "OCR tool"),
+    ]
+    typed = Need("ocr", None, "f", ("ocr",), USER_NEED)
+    for need in (OCR, typed):
+        assert [m.full_name for m in rank_matches(PROFILE, [(need, repos)], NOW)] == ["a/fine"]
+
+
+def test_evidence_split_across_two_topics_does_not_count():
+    # Used to stop `match` with an error: "text" and "recognition" are separate topics.
+    split = repo("a/b", "A tool", topics=["text", "recognition"])
+    assert repo_fact(split, ("text recognition",)) == (None, 0, False)
 
 
 def test_odd_github_data_does_not_crash():

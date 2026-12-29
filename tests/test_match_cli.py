@@ -219,7 +219,7 @@ def test_reason_has_both_halves(capsys, tmp_path):
     code, out, _ = run(capsys, "match", str(project), "--yes")
     assert code == 0
     joined = " ".join(out.split())
-    assert 'You use pypdf and your README mentions "scan".' in joined
+    assert 'You use pypdf and your README mentions "scanned".' in joined
     assert 'This repo: "OCRmyPDF adds an OCR text layer to scanned PDF files"' in joined
 
 

@@ -1,0 +1,392 @@
+# Everyday subjects a project can be about, and how to look for similar work.
+#
+# needs.toml holds rules for particular situations. This is the wider net: one
+# short entry per subject, so RepoClue can recognise projects no rule was
+# written for. The README is compared with it on your computer.
+#
+#   readme     words or phrases, as in needs.toml. A subject counts only if the
+#              README opens with one of them, or uses at least two of them,
+#              three times in all. One passing mention is not enough.
+#   search     the exact words sent to GitHub, with the project's main language
+#   evidence   a repo is only shown if its description or topics contain one
+#
+# At most two subjects are searched per project.
+
+# --- Learning and people -------------------------------------------------------------
+
+[online-courses]
+search = "online course platform"
+readme = ["online course", "course platform", "e-learning", "elearning", "learning management", "lesson", "curriculum", "course"]
+evidence = ["e-learning", "elearning", "learning management", "lms", "online course", "course platform", "learning platform"]
+
+[quizzes]
+search = "quiz app"
+readme = ["quiz", "quizzes", "trivia", "multiple choice"]
+evidence = ["quiz", "quizzes", "trivia"]
+
+[school-management]
+search = "school management system"
+readme = ["school management", "student management", "student record", "pupil", "timetable", "gradebook"]
+evidence = ["school management", "student management", "student information", "school administration", "timetable"]
+
+[language-learning]
+search = "language learning"
+readme = ["language learning", "vocabulary", "learn a language"]
+evidence = ["language learning", "vocabulary"]
+
+[job-applications]
+search = "job application tracker"
+readme = ["job application", "job board", "recruitment", "job seeker", "applicant"]
+evidence = ["job application", "job board", "recruitment", "applicant tracking", "job search"]
+
+[cv-builder]
+search = "resume builder"
+readme = ["resume", "curriculum vitae", "cv builder"]
+evidence = ["resume builder", "cv builder", "resume generator", "resume"]
+
+[events]
+search = "event management"
+readme = ["event management", "event booking", "attendee", "ticketing", "conference schedule"]
+evidence = ["event management", "ticketing", "event ticketing", "attendee", "conference"]
+
+[churches]
+search = "church management"
+readme = ["church", "parish", "congregation", "ministry", "sermon"]
+evidence = ["church", "parish", "sermon", "ministry"]
+
+[charities]
+search = "donation platform"
+readme = ["donation", "donor", "charity", "fundraising", "non-profit", "nonprofit"]
+evidence = ["donation", "donor", "charity", "fundraising", "nonprofit"]
+
+[volunteering]
+search = "volunteer management"
+readme = ["volunteer", "volunteering"]
+evidence = ["volunteer"]
+
+[communities]
+search = "community forum"
+readme = ["discussion forum", "community forum", "message board"]
+evidence = ["forum", "discussion platform", "message board"]
+
+[voting]
+search = "online voting"
+readme = ["voting", "election", "ballot", "opinion poll"]
+evidence = ["voting", "election", "ballot", "poll"]
+
+# --- Health --------------------------------------------------------------------------
+
+[appointments]
+search = "appointment booking"
+readme = ["appointment", "booking system", "reservation system", "book a slot"]
+evidence = ["appointment", "booking", "reservation", "scheduling"]
+
+[mental-health]
+search = "mental health"
+readme = ["mental health", "mental-health", "wellbeing", "mindfulness", "meditation", "mood"]
+evidence = ["mental health", "wellbeing", "mindfulness", "meditation", "mood tracker", "mood"]
+
+[fitness]
+search = "workout tracker"
+readme = ["workout", "fitness", "exercise log", "gym"]
+evidence = ["workout", "fitness", "gym", "exercise"]
+
+[nutrition]
+search = "nutrition tracker"
+readme = ["nutrition", "calorie", "meal plan", "diet"]
+evidence = ["nutrition", "calorie", "meal planner", "meal plan", "diet"]
+
+[pharmacy]
+search = "pharmacy management"
+readme = ["pharmacy", "medication", "prescription"]
+evidence = ["pharmacy", "medication", "prescription"]
+
+# --- Money and shops -----------------------------------------------------------------
+
+[online-shops]
+search = "ecommerce store"
+readme = ["ecommerce", "e-commerce", "online store", "online shop", "shopping cart", "storefront"]
+evidence = ["ecommerce", "e-commerce", "online store", "shopping cart", "storefront"]
+
+[inventory]
+search = "inventory management"
+readme = ["inventory", "stock level", "warehouse"]
+evidence = ["inventory", "stock management", "warehouse"]
+
+[point-of-sale]
+search = "point of sale"
+readme = ["point of sale", "point-of-sale", "cash register"]
+evidence = ["point of sale", "point-of-sale", "pos system"]
+
+[invoicing]
+search = "invoice generator"
+readme = ["invoice", "invoicing", "billing"]
+evidence = ["invoice", "invoicing", "billing"]
+
+[budgeting]
+search = "personal finance budget"
+readme = ["budget", "expense", "personal finance", "spending", "savings goal"]
+evidence = ["budget", "expense", "personal finance", "money management"]
+
+[accounting]
+search = "accounting software"
+readme = ["accounting", "bookkeeping", "ledger"]
+evidence = ["accounting", "bookkeeping", "ledger"]
+
+[investing]
+search = "stock market analysis"
+readme = ["stock market", "portfolio tracker", "share price", "trading strategy"]
+evidence = ["stock market", "trading", "portfolio tracker", "investment"]
+
+[loans]
+search = "loan management"
+readme = ["loan", "microfinance", "repayment"]
+evidence = ["loan", "microfinance", "lending"]
+
+[subscriptions]
+search = "subscription management"
+readme = ["subscription plan", "recurring billing", "membership plan"]
+evidence = ["subscription", "recurring billing", "membership"]
+
+# --- Places, food and travel ---------------------------------------------------------
+
+[restaurants]
+search = "restaurant ordering"
+readme = ["restaurant", "menu item", "table order", "food order"]
+evidence = ["restaurant", "food ordering", "food order"]
+
+[recipes]
+search = "recipe manager"
+readme = ["recipe", "cooking", "ingredient"]
+evidence = ["recipe", "cooking", "meal"]
+
+[travel]
+search = "travel planner"
+readme = ["travel", "itinerary", "trip planner", "tourism", "tourist"]
+evidence = ["travel", "itinerary", "trip planner", "trip planning"]
+
+[hotels]
+search = "hotel management"
+readme = ["hotel", "guest house", "room booking"]
+evidence = ["hotel", "room booking", "property management"]
+
+[property]
+search = "real estate listings"
+readme = ["real estate", "property listing", "tenant", "landlord", "rental property"]
+evidence = ["real estate", "property listing", "tenant", "landlord", "property management"]
+
+[transport]
+search = "public transport"
+readme = ["public transport", "bus route", "train times", "ride sharing", "commute"]
+evidence = ["public transport", "public transit", "transit", "ride sharing", "gtfs"]
+
+[vehicles]
+search = "fleet management"
+readme = ["fleet", "vehicle tracking", "car rental"]
+evidence = ["fleet", "vehicle tracking", "car rental"]
+
+[weather]
+search = "weather forecast"
+readme = ["weather", "forecast"]
+evidence = ["weather", "forecast"]
+
+[farming]
+search = "farm management"
+readme = ["farm", "farmer", "crop", "agriculture", "livestock"]
+evidence = ["farm", "agriculture", "crop", "livestock"]
+
+# --- Media and design ----------------------------------------------------------------
+
+[photo-galleries]
+search = "photo gallery"
+readme = ["photo gallery", "photo album", "photo library"]
+evidence = ["photo gallery", "photo album", "photo management", "gallery"]
+
+[music]
+search = "music player"
+readme = ["music player", "playlist", "music library"]
+evidence = ["music player", "playlist", "music library", "music streaming"]
+
+[music-making]
+search = "music production"
+readme = ["synthesizer", "midi", "music production", "drum machine"]
+evidence = ["synthesizer", "midi", "music production", "sequencer"]
+
+[podcasts]
+search = "podcast app"
+readme = ["podcast"]
+evidence = ["podcast"]
+
+[subtitles]
+search = "subtitle generator"
+readme = ["subtitle", "caption", "transcript"]
+evidence = ["subtitle", "caption", "transcript"]
+
+[blogs]
+search = "blog engine"
+readme = ["blog", "blogging"]
+evidence = ["blog", "blogging"]
+
+[news]
+search = "news aggregator"
+readme = ["news aggregator", "rss feed", "news feed", "headlines"]
+evidence = ["news aggregator", "rss", "news reader", "feed reader"]
+
+[portfolios]
+search = "portfolio website"
+readme = ["portfolio", "personal website", "personal site"]
+evidence = ["portfolio", "personal website"]
+
+[content-editing]
+search = "headless cms"
+readme = ["content manager", "content management", "edited by staff", "cms", "admin panel"]
+evidence = ["cms", "content management", "admin panel"]
+
+[graphic-editing]
+search = "image editor"
+readme = ["image editor", "photo editor", "graphic design", "design tool"]
+evidence = ["image editor", "photo editor", "design tool", "graphic design", "graphics editor"]
+
+[books]
+search = "book library"
+readme = ["book collection", "reading list", "ebook", "e-book", "library system", "borrow"]
+evidence = ["ebook", "e-book", "book collection", "reading list", "library management", "book tracker"]
+
+# --- Work and daily life -------------------------------------------------------------
+
+[todo-lists]
+search = "task manager"
+readme = ["todo", "to-do", "task list", "task manager"]
+evidence = ["todo", "to-do", "task manager", "task management"]
+
+[note-taking]
+search = "note taking"
+readme = ["note-taking", "note taking", "take notes", "write notes"]
+evidence = ["note taking", "note-taking", "notes app"]
+
+[habits]
+search = "habit tracker"
+readme = ["habit", "streak", "daily routine"]
+evidence = ["habit"]
+
+[time-tracking]
+search = "time tracking"
+readme = ["time tracking", "timesheet", "pomodoro", "focus timer"]
+evidence = ["time tracking", "timesheet", "pomodoro", "time tracker"]
+
+[calendars]
+search = "calendar scheduling"
+readme = ["calendar", "scheduling"]
+evidence = ["calendar", "scheduling"]
+
+[customer-records]
+search = "crm"
+readme = ["crm", "customer relationship", "sales pipeline"]
+evidence = ["crm", "customer relationship", "sales pipeline"]
+
+[customer-support]
+search = "helpdesk ticketing"
+readme = ["helpdesk", "help desk", "support ticket", "customer support"]
+evidence = ["helpdesk", "help desk", "support ticket", "customer support"]
+
+[staff]
+search = "employee management"
+readme = ["employee", "payroll", "attendance", "human resources"]
+evidence = ["employee", "payroll", "attendance", "human resources", "hrms"]
+
+[project-boards]
+search = "project management"
+readme = ["project management", "kanban", "sprint board"]
+evidence = ["project management", "kanban"]
+
+[newsletters]
+search = "newsletter"
+readme = ["newsletter", "email campaign", "mailing list"]
+evidence = ["newsletter", "email campaign", "mailing list", "email marketing"]
+
+[sms]
+search = "sms gateway"
+readme = ["sms", "text message", "bulk sms"]
+evidence = ["sms", "text message"]
+
+# --- Science, games and machines -----------------------------------------------------
+
+[simulations]
+search = "physics simulation"
+readme = ["physics simulation", "simulator", "simulation"]
+evidence = ["physics simulation", "simulation", "simulator", "physics engine"]
+
+[astronomy]
+search = "astronomy"
+readme = ["astronomy", "planet", "solar system", "spacecraft", "orbit", "telescope"]
+evidence = ["astronomy", "planet", "solar system", "orbital", "telescope", "spacecraft"]
+
+[numerical-maths]
+search = "numerical linear algebra"
+readme = ["linear algebra", "numerical method", "matrix", "matrices", "differential equation"]
+evidence = ["linear algebra", "numerical method", "numerical analysis", "matrix", "differential equation"]
+
+[data-dashboards]
+search = "data dashboard"
+readme = ["data dashboard", "analytics dashboard", "data visualisation", "data visualization"]
+evidence = ["dashboard", "data visualization", "analytics"]
+
+[image-recognition]
+search = "image classification"
+readme = ["image classification", "object detection", "face recognition", "computer vision"]
+evidence = ["image classification", "object detection", "face recognition", "computer vision"]
+
+[chatbots]
+search = "chatbot"
+readme = ["chatbot", "chat bot"]
+evidence = ["chatbot", "chat bot"]
+
+[games]
+search = "game engine"
+readme = ["video game", "2d game", "3d game", "puzzle game", "platformer", "multiplayer game"]
+evidence = ["game engine", "game framework", "game development", "gamedev"]
+
+[chess]
+search = "chess engine"
+readme = ["chess"]
+evidence = ["chess"]
+
+[smart-home]
+search = "home automation"
+readme = ["smart home", "home automation", "thermostat"]
+evidence = ["smart home", "home automation"]
+
+[sensors]
+search = "iot sensor monitoring"
+readme = ["sensor", "arduino", "raspberry pi", "microcontroller", "esp32"]
+evidence = ["sensor", "arduino", "raspberry pi", "esp32", "iot"]
+
+[network-tools]
+search = "network monitoring"
+readme = ["network monitoring", "packet", "port scanner", "bandwidth"]
+evidence = ["network monitoring", "packet", "port scanner", "network scanner", "bandwidth"]
+
+[password-managers]
+search = "password manager"
+readme = ["password manager", "password generator"]
+evidence = ["password manager", "password generator"]
+
+[backups]
+search = "backup tool"
+readme = ["backup", "file sync", "restore files"]
+evidence = ["backup", "file sync"]
+
+[file-tools]
+search = "file organizer"
+readme = ["file organizer", "file organiser", "duplicate files", "file manager", "rename files"]
+evidence = ["file organizer", "file manager", "duplicate files", "file renamer"]
+
+[downloads]
+search = "download manager"
+readme = ["download manager", "downloader"]
+evidence = ["download manager", "downloader"]
+
+[programming-practice]
+search = "data structures algorithms"
+readme = ["data structure", "algorithm", "coding exercise", "programming exercise", "practice problem"]
+evidence = ["data structure", "algorithm", "coding exercise", "programming exercise"]

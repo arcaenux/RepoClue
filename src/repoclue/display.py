@@ -279,12 +279,21 @@ def format_matches(
         header += f"  {dot}  {match.activity}"
         lines.append(header)
         fact = shorten(clean_text(match.repo_fact), REPO_FACT_LIMIT, out)
-        if fact.startswith('This repo: "') and not fact.endswith('"'):
+        if fact.count('"') % 2:
             fact += '"'  # the description was shortened: close the quote
         reason = f"{clean_text(match.need.fact)} {fact}"
         lines.append(
             textwrap.fill(reason, width=width, initial_indent="   ", subsequent_indent="   ")
         )
+        if match.need.why:
+            lines.append(
+                textwrap.fill(
+                    f"Why it matters: {clean_text(match.need.why)}",
+                    width=width,
+                    initial_indent="   ",
+                    subsequent_indent="   ",
+                )
+            )
         lines.append(f"   {clean_text(match.url)}")
         lines.append("")
     lines.append("More about any of them: repoclue inspect owner/name")

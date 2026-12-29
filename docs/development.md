@@ -44,7 +44,8 @@ src/repoclue/
 ├── needs.py          # loads rules, checks them, turns a project into searches
 ├── matching.py       # filters, scores and requires a true reason for each match
 ├── data/
-│   └── needs.toml    # readable rules: project facts -> GitHub searches
+│   ├── needs.toml    # readable rules: project facts -> GitHub searches
+│   └── subjects.toml # everyday subjects a README can be about
 ├── text.py           # makes text from GitHub safe for the terminal
 ├── cache.py          # saves GitHub answers on disk for an hour
 └── github/

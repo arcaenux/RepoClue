@@ -12,7 +12,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from repoclue.needs import GENERAL, PURPOSE, TOOL, USER_NEED, Need
+from repoclue.needs import GENERAL, PURPOSE, SUBJECT, TOOL, USER_NEED, Need
 from repoclue.project_scan import ProjectProfile, normalise
 from repoclue.repo_report import ACTIVE, ACTIVE_DAYS, QUIET
 
@@ -37,6 +37,7 @@ WEIGHTS = {
     "has_license": 1.0,
     # How closely the need is tied to this project (see KINDS in needs.py).
     PURPOSE: 3.0,
+    SUBJECT: 2.0,
     TOOL: 2.0,
     GENERAL: 0.0,
     # Each result already chosen for a need makes the next one for it worth this

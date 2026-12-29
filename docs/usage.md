@@ -162,6 +162,11 @@ in the search words; it searches for what the library is for. Needs closest
 to what your project is for are searched first. Advice that fits almost any
 project, such as a linter, gets at most one search and one result.
 
+A second list, `subjects.toml`, holds everyday subjects such as recipes,
+churches or invoices, so projects without a special rule are recognised too. A
+subject counts only if your README opens with it or keeps coming back to it, and
+at most two are searched.
+
 **Results.** Forks, archived repos, the project itself, libraries the project
 already uses and duplicates are removed. So are adult content and, for the
 built-in rules, repos with fewer than 10 stars or made only for a platform your

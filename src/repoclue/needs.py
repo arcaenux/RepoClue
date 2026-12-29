@@ -7,19 +7,21 @@ ProjectProfile. Nothing here touches the internet.
 
 import re
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib import resources
 
 from repoclue.project_scan import SUPPORTING_LANGUAGES, ProjectProfile, normalise
 
 MAX_SEARCHES = 5  # the most searches one `match` run may send
+MAX_SUBJECT_SEARCHES = 2  # similar projects help, but leave room for tools
 MAX_GENERAL_SEARCHES = 1  # linters and the like fit any project, so they get one place
 
 # How closely a rule is tied to this project. Closest first: that is the search order.
 PURPOSE = "purpose"  # what the project is for, such as health records
+SUBJECT = "subject"  # what its README is mostly about, from subjects.toml
 TOOL = "tool"  # something specific its libraries lack, such as database migrations
 GENERAL = "general"  # good for almost any project, such as a linter
-KINDS = (PURPOSE, TOOL, GENERAL)
+KINDS = (PURPOSE, SUBJECT, TOOL, GENERAL)
 USER_NEED = "--need"  # the source of a need the user typed
 
 MAIN_LANGUAGE = "main"  # in a rule, `language = "main"` means the project's own language
@@ -30,6 +32,10 @@ _LISTS = {"languages", "uses", "not_uses", "readme", "missing", "evidence"}
 _LISTS |= {"must_mention", "not_mention"}
 _TEXTS = _REQUIRED - {"evidence"} | {"language", "kind", "why"}
 _ALLOWED = _LISTS | _TEXTS
+
+OPENING = 600  # characters of README that count as its opening
+MIN_MENTIONS = 3  # uses of a subject's words that count as "about it" anywhere else
+SUBJECT_WHY = "It does a similar job, so you can see how someone else handled it."
 
 # Small words that say nothing about what a repo does, left out of the evidence
 # taken from a --need such as "read scanned PDFs".
@@ -146,13 +152,35 @@ def parse_rules(text: str) -> list[Rule]:
     return rules
 
 
+def parse_subjects(text: str) -> list[Rule]:
+    """Rules from the text of a subjects.toml file, one per subject."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise RuleError(f"The subjects file is not valid TOML: {error}") from error
+    same = {"kind": SUBJECT, "language": MAIN_LANGUAGE, "fact": "{readme}", "why": SUBJECT_WHY}
+    rules = []
+    for index, (name, raw) in enumerate(data.items()):
+        if not isinstance(raw, dict) or set(raw) != {"search", "readme", "evidence"}:
+            raise RuleError(f"Subject {name}: needs exactly search, readme and evidence.")
+        rules.append(_rule_from({**raw, **same, "id": name}, index))
+    return rules
+
+
+def _data(name: str) -> str:
+    return resources.files("repoclue").joinpath("data", name).read_text(encoding="utf-8")
+
+
 def load_rules() -> list[Rule]:
-    """The rules shipped with RepoClue, in data/needs.toml."""
-    text = resources.files("repoclue").joinpath("data/needs.toml").read_text(encoding="utf-8")
-    return parse_rules(text)
+    """The rules shipped with RepoClue, in data/needs.toml and data/subjects.toml."""
+    return parse_rules(_data("needs.toml")) + parse_subjects(_data("subjects.toml"))
 
 
 # --- Applying the rules -------------------------------------------------------------------
+
+
+def _pattern(word: str) -> re.Pattern[str]:
+    return re.compile(rf"(?<![\w-]){re.escape(word)}s?(?!\w)")
 
 
 def find_mention(text: str, word: str) -> str | None:
@@ -162,7 +190,7 @@ def find_mention(text: str, word: str) -> str | None:
     "format". A word after a hyphen does not count, so "non-medical" does not
     mention "medical".
     """
-    found = re.search(rf"(?<![\w-]){re.escape(word)}s?(?!\w)", text)
+    found = _pattern(word).search(text)
     return found.group() if found else None
 
 
@@ -211,6 +239,38 @@ def apply_rule(rule: Rule, profile: ProjectProfile) -> Need | None:
     )
 
 
+def subject_strength(rule: Rule, profile: ProjectProfile) -> tuple[int, str]:
+    """(how much the README is about this subject, the true fact to show).
+
+    0 means it is not: the words are absent, or only mentioned in passing.
+    """
+    text = profile.readme_text
+    found = [m for word in rule.readme for m in _pattern(word).finditer(text)]
+    if not found:
+        return 0, ""
+    first = min(found, key=lambda m: m.start())
+    spots = {m.start() for m in found}  # "course" inside "online course" counts once
+    if first.start() < OPENING:
+        return 2 + len(spots), f'Your README mentions "{first.group()}" near the start.'
+    # Two different words: "budget" three times may only be about request limits.
+    if len(spots) >= MIN_MENTIONS and len({m.group().removesuffix("s") for m in found}) > 1:
+        return len(spots), f'Your README mentions "{first.group()}" and similar words often.'
+    return 0, ""
+
+
+def _subject_needs(profile: ProjectProfile, rules: list[Rule], others: list[Need]) -> list[Need]:
+    """The subjects the README is most about, except any a closer rule already covers."""
+    covered = {word for need in others if need.kind == PURPOSE for word in need.evidence}
+    ranked = []
+    for rule in rules:
+        strength, fact = subject_strength(rule, profile)
+        need = apply_rule(rule, profile) if strength else None
+        if need is not None and not covered & set(rule.evidence):
+            ranked.append((strength, replace(need, fact=fact)))
+    ranked.sort(key=lambda pair: pair[0], reverse=True)
+    return [need for _, need in ranked[:MAX_SUBJECT_SEARCHES]]
+
+
 def need_from_text(text: str, profile: ProjectProfile) -> Need:
     """A need the user typed with --need, searched for as typed."""
     words = re.findall(r"[a-z0-9+#]+", text.lower())
@@ -234,7 +294,13 @@ def find_needs(
     Rules of the same kind keep their order in the file.
     """
     needs = [need_from_text(t, profile) for t in user_needs if t.strip()]
-    found = [need for rule in rules if (need := apply_rule(rule, profile)) is not None]
+    subjects = [rule for rule in rules if rule.kind == SUBJECT]
+    found = [
+        need
+        for rule in rules
+        if rule.kind != SUBJECT and (need := apply_rule(rule, profile)) is not None
+    ]
+    found += _subject_needs(profile, subjects, found)
     found.sort(key=lambda need: KINDS.index(need.kind))
     general = [need for need in found if need.kind == GENERAL]
     needs += [need for need in found if need.kind != GENERAL] + general[:MAX_GENERAL_SEARCHES]

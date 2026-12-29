@@ -12,6 +12,7 @@ from repoclue.needs import (
     load_rules,
     need_from_text,
     parse_rules,
+    parse_subjects,
 )
 from repoclue.project_scan import ProjectProfile
 
@@ -59,6 +60,66 @@ def test_every_shipped_rule_fact_fills_in_what_it_mentions():
             assert rule.uses, rule.id
         if "{readme}" in rule.fact:
             assert rule.readme, rule.id
+
+
+# --- Subjects: what a README is mostly about --------------------------------------------------
+
+SUBJECTS = parse_subjects(
+    """
+[churches]
+search = "church management"
+readme = ["church", "sermon"]
+evidence = ["church"]
+
+[budgeting]
+search = "personal finance budget"
+readme = ["budget", "expense"]
+evidence = ["budget"]
+
+[recipes]
+search = "recipe manager"
+readme = ["recipe"]
+evidence = ["recipe"]
+"""
+)
+FILLER = "words " * 200  # longer than a README's opening
+
+
+def subject_ids(readme, rules=SUBJECTS):
+    return [n.source for n in find_needs(profile(readme=readme), rules)]
+
+
+def test_a_subject_in_the_opening_counts():
+    [need] = find_needs(profile(readme="a website for a church in accra"), SUBJECTS)
+    assert need.fact == 'Your README mentions "church" near the start.'
+    assert (need.search, need.language, need.kind) == ("church management", "Python", "subject")
+    assert need.why
+
+
+def test_a_passing_mention_does_not_count():
+    assert subject_ids(FILLER + "tested in a church") == []
+
+
+def test_one_repeated_word_is_not_enough_after_the_opening():
+    assert subject_ids(FILLER + "request budget, daily budget, api budgets") == []
+    assert subject_ids(FILLER + "set a budget, add an expense, see your budget") == ["budgeting"]
+
+
+def test_at_most_two_subjects_strongest_first():
+    text = "a recipe app. recipes, more recipes, for a church and its budget and expense and budget"
+    assert subject_ids(text) == ["budgeting", "recipes"]
+
+
+def test_a_closer_rule_replaces_a_subject():
+    closer = GOOD.replace('uses = ["pypdf"]', 'readme = ["sermon"]\nkind = "purpose"')
+    closer = closer.replace("{uses}", "x").replace('["ocr"]', '["church"]')
+    assert subject_ids("church sermon notes", parse_rules(closer) + SUBJECTS) == ["x"]
+
+
+@pytest.mark.parametrize("text", ['[a]\nsearch = "x"', "a = 1", "[a"])
+def test_subject_mistakes(text):
+    with pytest.raises(RuleError, match="[Ss]ubject"):
+        parse_subjects(text)
 
 
 # --- Mistakes in a rules file give clear messages --------------------------------------------

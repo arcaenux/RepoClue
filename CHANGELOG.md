@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   searches and shows the exact words before sending anything. Results are filtered
   and ranked, and every result has a true reason joining a fact about the project
   with a fact from the repo. Uses built-in rules in `needs.toml` and everyday
-  subjects in `subjects.toml`; `--need TEXT`
+  subjects in `subjects.toml` and technical topics in `topics.toml`; `--need TEXT`
   adds your own search. Before searching you can drop, change or add to its
   guesses; `--yes` skips the question and makes fewer, safer guesses.
   Screens are short by default; `--details` shows links and full reasons.

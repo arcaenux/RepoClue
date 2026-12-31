@@ -159,6 +159,7 @@ class ProjectProfile:
     features: frozenset[str]  # e.g. {"tests", "ci", "readme"}
     files_seen: int
     stopped_early: bool  # True if the folder was too big to look at completely
+    summary: str = ""  # its own one-line description, from a dependency file, lower case
 
     @property
     def main_language(self) -> str | None:
@@ -283,6 +284,24 @@ def parse_cargo_toml(text: str) -> tuple[set[str], set[str]]:
     return deps, {normalise(name)} if isinstance(name, str) and name else set()
 
 
+def parse_summary(file_name: str, text: str) -> str:
+    """What a dependency file says the project is: its description and keywords."""
+    try:
+        data = json.loads(text) if file_name == "package.json" else tomllib.loads(text)
+    except (ValueError, RecursionError):  # TOMLDecodeError is a ValueError
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    tool = data.get("tool") if isinstance(data.get("tool"), dict) else {}
+    parts: list[str] = []
+    for table in (data, data.get("project"), tool.get("poetry"), data.get("package")):
+        if isinstance(table, dict):
+            keywords = table.get("keywords")
+            values = [table.get("description"), *(keywords if isinstance(keywords, list) else [])]
+            parts += [v.strip() for v in values if isinstance(v, str) and v.strip()]
+    return " ".join(", ".join(parts).split()).lower()
+
+
 # --- Walking the folder --------------------------------------------------------------
 
 
@@ -352,6 +371,7 @@ def scan_project(root: Path) -> ProjectProfile:
     dependencies: set[str] = set()
     own_names: set[str] = {normalise(root.name)}
     used_files: list[str] = []
+    summary = ""
     for path in dependency_paths:
         text = _read_allowed(path)
         if text is None:
@@ -367,6 +387,8 @@ def scan_project(root: Path) -> ProjectProfile:
             deps, own = parse_cargo_toml(text)
         else:
             deps, own = parse_requirements(text), set()
+        if path.parent == root and lower in ("pyproject.toml", "package.json", "cargo.toml"):
+            summary = summary or parse_summary(lower, text)
         if deps or own:
             dependencies |= deps
             own_names |= own
@@ -389,4 +411,5 @@ def scan_project(root: Path) -> ProjectProfile:
         features=frozenset(features),
         files_seen=min(files_seen, MAX_FILES),
         stopped_early=stopped_early,
+        summary=summary,
     )

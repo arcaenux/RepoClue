@@ -295,7 +295,7 @@ def test_project_with_no_known_needs_says_so_and_sends_nothing(capsys, tmp_path)
     )
     code, out, _ = run(capsys, "match", str(project), "--yes")
     assert code == 0
-    assert "found nothing it knows how to search for" in out
+    assert "could not tell what this project is about" in out
     assert "--need" in out
     assert respx.calls.call_count == 0
 

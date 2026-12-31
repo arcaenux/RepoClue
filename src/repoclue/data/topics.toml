@@ -1,0 +1,554 @@
+# Technical topics: the wide safety net.
+#
+# needs.toml covers particular situations and subjects.toml covers everyday
+# subjects. When those find too little, this list makes sure RepoClue still has
+# something sensible to offer for a bot, a compiler, a robot or a web API.
+#
+#   search     the exact words sent to GitHub, with the project's main language
+#   readme     words looked for in the README and the project's description
+#   uses       libraries that show the project is about this. Their names stay on
+#              your computer: only the words in `search` are sent
+#   evidence   a repo is only shown if its description or topics contain one
+#   broad      true if it says little about the project; used only after others
+
+[github-tools]
+search = "github trending"
+readme = ["github repo", "github repositories", "github search", "searches github", "github api", "github issue", "pull requests"]
+uses = ["pygithub", "@octokit/rest", "octokit", "octocrab"]
+evidence = ["trending", "github repositories", "github repos", "github stars", "github search", "github projects"]
+
+[git-tools]
+search = "git tool"
+readme = ["git repository manager", "git hook", "git client", "git history", "commit message"]
+uses = ["gitpython", "simple-git", "git2"]
+evidence = ["git"]
+
+[command-line]
+search = "command line tool"
+readme = ["command-line", "command line", "cli", "cli tool", "terminal"]
+uses = ["click", "typer", "commander", "yargs", "clap", "cobra", "docopt", "oclif"]
+evidence = ["command line", "command-line", "cli", "terminal"]
+broad = true
+
+[terminal-ui]
+search = "terminal ui"
+readme = ["tui", "terminal ui", "terminal user interface", "curses"]
+uses = ["textual", "blessed", "ink", "ratatui", "urwid"]
+evidence = ["tui", "terminal ui", "terminal user interface"]
+
+[discord-bots]
+search = "discord bot"
+readme = ["discord bot", "discord"]
+uses = ["discord-py", "discord-js", "nextcord", "py-cord", "serenity"]
+evidence = ["discord"]
+
+[telegram-bots]
+search = "telegram bot"
+readme = ["telegram bot", "telegram"]
+uses = ["python-telegram-bot", "aiogram", "telegraf", "telethon", "pyrogram"]
+evidence = ["telegram"]
+
+[slack-teams]
+search = "slack bot"
+readme = ["slack bot", "slack app", "teams app", "microsoft teams"]
+uses = ["slack-sdk", "slack-bolt", "@slack/bolt"]
+evidence = ["slack", "teams"]
+
+[chatbots]
+search = "chatbot"
+readme = ["chatbot", "chat bot", "virtual assistant", "conversational"]
+uses = ["rasa", "botpress"]
+evidence = ["chatbot", "chat bot", "assistant"]
+
+[llm-apps]
+search = "llm application"
+readme = ["llm", "large language model", "language model", "gpt", "chatgpt", "openai", "prompt", "rag"]
+uses = ["openai", "anthropic", "langchain", "llama-index", "@anthropic-ai/sdk", "litellm", "ollama", "google-generativeai", "@google/genai", "ai", "groq"]
+evidence = ["llm", "large language model", "gpt", "rag"]
+
+[ai-agents]
+search = "ai agent framework"
+readme = ["ai agent", "agentic", "multi-agent", "agent tools", "crewai", "agents"]
+uses = ["crewai", "autogen", "langgraph", "smolagents"]
+evidence = ["agent", "agents", "agentic"]
+
+[mcp-servers]
+search = "mcp server"
+readme = ["mcp", "model context protocol"]
+uses = ["fastmcp", "@modelcontextprotocol/sdk"]
+evidence = ["mcp", "model context protocol"]
+
+[claude-skills]
+search = "claude code skills"
+readme = ["claude code", "claude skill", "agent skill"]
+evidence = ["claude", "skills"]
+
+[machine-learning]
+search = "machine learning"
+readme = ["machine learning", "neural network", "classifier", "classification model", "ml platform", "model serving", "fine-tuning", "training pipeline"]
+uses = ["scikit-learn", "xgboost", "lightgbm", "catboost", "mlflow"]
+evidence = ["machine learning", "neural network", "ml"]
+broad = true
+
+[deep-learning]
+search = "deep learning"
+readme = ["deep learning", "pytorch", "tensorflow", "neural network", "diffusion model", "transformer model"]
+uses = ["torch", "tensorflow", "keras", "jax", "transformers", "pytorch-lightning"]
+evidence = ["deep learning", "pytorch", "tensorflow", "neural network"]
+
+[reinforcement-learning]
+search = "reinforcement learning"
+readme = ["reinforcement learning", "rlhf", "policy gradient", "q-learning"]
+uses = ["gymnasium", "gym", "stable-baselines3"]
+evidence = ["reinforcement learning", "rl"]
+
+[image-generation]
+search = "stable diffusion"
+readme = ["stable diffusion", "comfyui", "text-to-image", "image generation", "sd webui"]
+uses = ["diffusers"]
+evidence = ["stable diffusion", "text-to-image", "image generation", "diffusion"]
+
+[computer-vision]
+search = "computer vision"
+readme = ["computer vision", "object detection", "opencv", "image recognition", "face recognition", "pose estimation", "segmentation", "yolo"]
+uses = ["opencv-python", "opencv-contrib-python", "opencv-python-headless", "ultralytics", "mediapipe", "detectron2"]
+evidence = ["computer vision", "object detection", "opencv", "segmentation", "detection"]
+
+[slam-robotics]
+search = "robot navigation"
+readme = ["slam", "robot", "robotics", "ros", "ros2", "lidar", "motion planning", "path planning", "autonomous vehicle", "drone"]
+uses = ["rclpy", "rospy"]
+evidence = ["robot", "robotics", "slam", "ros", "navigation", "planning"]
+
+[speech]
+search = "text to speech"
+readme = ["text-to-speech", "text to speech", "tts", "speech-to-text", "speech recognition", "voice assistant"]
+uses = ["pyttsx3", "gtts", "openai-whisper", "faster-whisper", "speechrecognition"]
+evidence = ["tts", "text-to-speech", "text to speech", "speech"]
+
+[audio-tools]
+search = "audio processing"
+readme = ["audio processing", "audio plugin", "audio format", "synthesizer", "midi", "acoustics", "sound"]
+uses = ["librosa", "pydub", "sounddevice", "soundfile", "tone"]
+evidence = ["audio", "sound", "midi", "synthesizer"]
+
+[video-tools]
+search = "video processing"
+readme = ["video processing", "video compression", "compress video", "ffmpeg", "video editor", "transcoding", "video converter"]
+uses = ["moviepy", "ffmpeg-python", "fluent-ffmpeg", "av"]
+evidence = ["video", "ffmpeg"]
+
+[image-processing]
+search = "image processing"
+readme = ["image processing", "image filter", "photo editing", "image conversion"]
+uses = ["pillow", "sharp", "scikit-image", "imageio", "jimp"]
+evidence = ["image processing", "image", "images"]
+
+[data-analysis]
+search = "data analysis"
+readme = ["data analysis", "exploratory data analysis", "data science", "jupyter notebook", "dataset"]
+uses = ["pandas", "polars", "numpy", "scipy", "statsmodels"]
+evidence = ["data analysis", "data science", "analytics"]
+broad = true
+
+[charts-dashboards]
+search = "data dashboard"
+readme = ["dashboard", "data visualization", "data visualisation", "charts"]
+uses = ["matplotlib", "plotly", "seaborn", "dash", "streamlit", "recharts", "chart-js", "d3", "echarts"]
+evidence = ["dashboard", "visualization", "charts"]
+broad = true
+
+[data-pipelines]
+search = "data pipeline"
+readme = ["data pipeline", "etl", "airflow", "data warehouse", "data lake", "data ingestion"]
+uses = ["apache-airflow", "dagster", "prefect", "dbt-core", "pyspark"]
+evidence = ["data pipeline", "etl", "data engineering", "pipelines"]
+
+[databases]
+search = "database engine"
+readme = ["database engine", "database management system", "sql database", "key-value store", "storage engine"]
+uses = ["rocksdb", "sled"]
+evidence = ["database", "sql", "key-value"]
+
+[database-tools]
+search = "database gui"
+readme = ["database client", "sql client", "database tool", "sql editor"]
+uses = ["sqlalchemy", "prisma", "typeorm", "sequelize", "mongoose", "drizzle-orm", "diesel", "sqlx"]
+evidence = ["database", "sql"]
+broad = true
+
+[web-scraping]
+search = "web scraper"
+readme = ["scraper", "web scraping", "crawler", "scraping", "website cloner"]
+uses = ["beautifulsoup4", "scrapy", "selenium", "playwright", "puppeteer", "cheerio"]
+evidence = ["scraper", "scraping", "crawler", "crawling"]
+
+[downloaders]
+search = "video downloader"
+readme = ["downloader", "download videos", "youtube downloader"]
+uses = ["yt-dlp", "pytube"]
+evidence = ["downloader", "download"]
+
+[web-api]
+search = "rest api"
+readme = ["rest api", "restful api", "web api", "api server", "backend service", "graphql", "backend"]
+uses = ["fastapi", "flask", "django", "djangorestframework", "express", "@nestjs/core", "koa", "fastify", "axum", "actix-web", "hono"]
+evidence = ["rest api", "api", "backend", "graphql"]
+broad = true
+
+[api-clients]
+search = "api client"
+readme = ["api client", "client library", "api wrapper", "sdk", "server api"]
+evidence = ["api client", "client library", "wrapper", "sdk"]
+
+[http-clients]
+search = "http client"
+readme = ["http client", "http requests"]
+uses = ["httpx", "requests", "aiohttp", "axios", "reqwest", "got"]
+evidence = ["http client", "http"]
+broad = true
+
+[web-apps]
+search = "web app starter"
+readme = ["web app", "web application", "full stack", "full-stack", "mern", "react app", "next.js"]
+uses = ["next", "react", "vue", "svelte", "@angular/core", "nuxt", "@sveltejs/kit"]
+evidence = ["web app", "starter", "template", "boilerplate", "full stack", "full-stack", "fullstack"]
+broad = true
+
+[website-templates]
+search = "website template"
+readme = ["landing page", "official website", "source of the website", "static site", "website for", "production website", "website"]
+uses = ["gatsby", "astro", "jekyll", "@docusaurus/core", "hugo"]
+evidence = ["website", "landing page", "static site", "template"]
+broad = true
+
+[component-libraries]
+search = "ui components"
+readme = ["component library", "ui components", "ui kit", "design system", "widgets for"]
+uses = ["storybook", "@storybook/react", "tailwindcss", "@mui/material"]
+evidence = ["ui components", "component library", "ui kit", "design system", "components"]
+broad = true
+
+[state-management]
+search = "state management"
+readme = ["state management", "state manager", "redux"]
+uses = ["redux", "@reduxjs/toolkit", "zustand", "mobx", "jotai"]
+evidence = ["state management", "state manager", "store"]
+
+[mobile-apps]
+search = "mobile app"
+readme = ["android app", "ios app", "mobile app", "flutter", "react native", "react-native", "swiftui", "jetpack compose"]
+uses = ["react-native", "expo", "flutter"]
+evidence = ["android", "ios", "mobile", "flutter", "react native", "react-native"]
+broad = true
+
+[wearables]
+search = "smartwatch app"
+readme = ["smartwatch", "wear os", "wearos", "apple watch", "watchos"]
+evidence = ["smartwatch", "wear os", "wearos", "watch", "watchos"]
+
+[desktop-apps]
+search = "desktop app"
+readme = ["desktop app", "desktop application", "macos app", "windows app", "gnome", "menu bar"]
+uses = ["electron", "tauri", "pyqt5", "pyqt6", "pyside6", "customtkinter", "kivy", "egui", "eframe", "wxpython"]
+evidence = ["desktop", "macos", "windows", "gnome"]
+broad = true
+
+[app-store]
+search = "in-app purchases"
+readme = ["app store", "play store", "google play", "in-app purchase"]
+evidence = ["app store", "in-app", "play store", "google play", "subscriptions"]
+
+[browser-extensions]
+search = "browser extension"
+readme = ["browser extension", "chrome extension", "firefox extension", "userscript", "bookmarklet"]
+uses = ["plasmo", "webextension-polyfill", "wxt"]
+evidence = ["extension", "userscript"]
+
+[editor-plugins]
+search = "editor extension"
+readme = ["vs code extension", "vscode extension", "obsidian plugin", "neovim", "vim plugin", "jetbrains plugin"]
+uses = ["@types/vscode", "obsidian"]
+evidence = ["vscode", "vs code", "obsidian", "neovim", "vim", "editor"]
+
+[note-plugins]
+search = "obsidian plugin"
+readme = ["obsidian", "logseq"]
+evidence = ["obsidian", "logseq"]
+
+[wordpress]
+search = "wordpress plugin"
+readme = ["wordpress", "woocommerce"]
+evidence = ["wordpress", "woocommerce"]
+
+[game-development]
+search = "game engine"
+readme = ["game engine", "2d game", "3d game", "platformer", "godot", "unity", "unreal engine", "game made", "rpg", "pygame"]
+uses = ["pygame", "phaser", "bevy", "arcade", "pixi-js", "ursina"]
+evidence = ["game", "games", "godot", "unity", "unreal"]
+
+[simple-games]
+search = "javascript game"
+readme = ["rock paper scissors", "tic tac toe", "tic-tac-toe", "snake game", "chess", "sudoku", "browser game"]
+uses = ["chess"]
+evidence = ["game", "games"]
+
+[game-mods]
+search = "game mod"
+readme = ["modding", "game mod", "mods", "steam", "minecraft", "roblox", "trainer", "game launcher", "mod loader"]
+evidence = ["mod", "mods", "modding", "steam", "minecraft", "roblox", "game"]
+
+[three-d]
+search = "3d graphics"
+readme = ["3d graphics", "rendering engine", "ray tracing", "opengl", "vulkan", "webgl", "three.js", "gaussian splatting"]
+uses = ["three", "@react-three/fiber", "wgpu", "moderngl", "babylonjs"]
+evidence = ["3d", "rendering", "opengl", "webgl", "vulkan"]
+
+[cad]
+search = "cad"
+readme = ["cad", "cad system", "geometry primitives", "3d printing", "3d print", "cnc"]
+uses = ["cadquery", "build123d", "openscad"]
+evidence = ["cad", "3d printing", "geometry"]
+
+[hardware-design]
+search = "fpga"
+readme = ["fpga", "verilog", "vhdl", "pcb", "kicad", "asic"]
+uses = ["cocotb", "amaranth"]
+evidence = ["fpga", "verilog", "vhdl", "pcb", "kicad"]
+
+[embedded]
+search = "embedded systems"
+readme = ["embedded", "arduino", "esp32", "raspberry pi", "microcontroller", "firmware", "stm32", "iot"]
+uses = ["machine", "pyserial", "esphome", "rpi-gpio", "embedded-hal"]
+evidence = ["embedded", "arduino", "esp32", "raspberry pi", "firmware", "iot", "microcontroller"]
+
+[home-automation]
+search = "home assistant integration"
+readme = ["home assistant", "smart home", "home automation"]
+uses = ["homeassistant"]
+evidence = ["home assistant", "home-assistant", "smart home", "home automation"]
+
+[operating-systems]
+search = "operating system kernel"
+readme = ["operating system", "kernel", "bootloader", "risc-v", "memory manager", "dos"]
+evidence = ["operating system", "kernel", "os", "risc-v"]
+
+[compilers]
+search = "programming language compiler"
+readme = ["compiler", "interpreter", "programming language", "llvm", "parser", "assembly"]
+uses = ["llvmlite", "antlr4-python3-runtime", "lark", "inkwell"]
+evidence = ["compiler", "interpreter", "programming language", "llvm", "parser"]
+
+[system-info]
+search = "system monitor"
+readme = ["system info", "system monitor", "neofetch", "process monitor", "systemd", "resource usage"]
+uses = ["psutil", "sysinfo"]
+evidence = ["system info", "monitor", "monitoring", "systemd", "neofetch", "fetch"]
+
+[file-tools]
+search = "file manager"
+readme = ["file manager", "file management", "file sync", "duplicate files", "file sharing", "backup"]
+uses = ["watchdog", "send2trash"]
+evidence = ["file manager", "file management", "file sharing", "backup", "files"]
+
+[security-testing]
+search = "penetration testing"
+readme = ["penetration testing", "pentest", "red team", "offensive", "exploit", "beacon object file", "hacking tool", "password spraying", "password-spraying", "vulnerability scanner", "vulnerable", "active directory"]
+uses = ["scapy", "impacket", "pwntools"]
+evidence = ["penetration testing", "pentest", "pentesting", "red team", "redteam", "security", "vulnerability"]
+
+[encryption]
+search = "encryption library"
+readme = ["encryption", "cryptography", "cryptographic", "openssl", "x.509", "certificates", "cert-manager"]
+uses = ["cryptography", "pycryptodome", "pynacl", "ring", "rustls"]
+evidence = ["encryption", "cryptography", "openssl", "certificate", "certificates"]
+
+[tokens-login]
+search = "jwt authentication"
+readme = ["jwt", "oauth", "oauth2", "openid", "dpop", "single sign-on", "authentication", "2fa", "two-factor", "otp"]
+uses = ["pyjwt", "jsonwebtoken", "authlib", "next-auth", "@clerk/nextjs", "jose"]
+evidence = ["jwt", "oauth", "oauth2", "openid", "authentication", "2fa", "otp"]
+
+[secrets]
+search = "secrets management"
+readme = ["secret manager", "secrets manager", "manage secrets", "vault"]
+uses = ["hvac"]
+evidence = ["secrets", "secret", "vault"]
+
+[vpn-dns]
+search = "vpn"
+readme = ["vpn", "wireguard", "dns", "doh", "proxy server"]
+uses = ["dnspython"]
+evidence = ["vpn", "wireguard", "dns", "proxy"]
+
+[networking]
+search = "network tools"
+readme = ["network tool", "network scanner", "packet sniffer", "wifi", "router", "openwrt", "ip tracker", "ip address", "ip track"]
+uses = ["paramiko", "netmiko", "socketioxide"]
+evidence = ["network", "networking", "wifi", "latency", "packet"]
+
+[remote-desktop]
+search = "remote desktop"
+readme = ["vnc", "remote desktop", "rdp"]
+evidence = ["vnc", "remote desktop", "rdp"]
+
+[kubernetes]
+search = "kubernetes tools"
+readme = ["kubernetes", "helm chart", "k8s", "gitops", "argocd", "openshift", "helm"]
+uses = ["kopf"]
+evidence = ["kubernetes", "k8s", "helm", "gitops"]
+
+[containers]
+search = "docker compose"
+readme = ["docker image", "docker compose", "docker-compose", "dockerfile", "containerize", "sample docker"]
+uses = ["testcontainers"]
+evidence = ["docker", "container", "containers"]
+broad = true
+
+[cloud-infra]
+search = "terraform modules"
+readme = ["terraform", "infrastructure as code", "cloudformation", "bicep", "pulumi", "ansible"]
+uses = ["pulumi", "aws-cdk-lib", "ansible"]
+evidence = ["terraform", "infrastructure as code", "ansible", "pulumi"]
+
+[cloud-tools]
+search = "cloud management"
+readme = ["aws", "azure", "google cloud", "ibm cloud", "cloud platform", "power systems virtual servers"]
+uses = ["boto3", "@aws-sdk/client-s3", "google-cloud-storage", "azure-identity"]
+evidence = ["aws", "azure", "google cloud", "cloud"]
+broad = true
+
+[ci-cd]
+search = "ci cd pipeline"
+readme = ["ci/cd", "continuous integration", "continuous delivery", "tekton", "jenkins", "github actions", "release tooling", "release management"]
+evidence = ["ci/cd", "ci", "continuous integration", "pipeline", "jenkins", "tekton", "release"]
+
+[testing-tools]
+search = "test automation"
+readme = ["test automation", "testing framework", "test engine", "junit", "end-to-end test", "unit testing"]
+uses = ["cypress", "robotframework", "behave"]
+evidence = ["testing", "test", "junit", "automation"]
+
+[monitoring]
+search = "application monitoring"
+readme = ["observability", "api monitoring", "application monitoring", "metrics", "prometheus", "grafana", "error tracking"]
+uses = ["prometheus-client", "opentelemetry-api", "sentry-sdk", "@sentry/node"]
+evidence = ["monitoring", "observability", "metrics", "prometheus", "grafana"]
+
+[distributed-systems]
+search = "distributed systems"
+readme = ["distributed system", "actor model", "message queue", "microservice", "micro-services", "kafka", "event-driven", "consensus"]
+uses = ["kafka-python", "pika", "akka"]
+evidence = ["distributed", "actor", "microservices", "message queue", "kafka"]
+
+[blockchain]
+search = "smart contracts"
+readme = ["blockchain", "smart contract", "ethereum", "web3", "nft", "solidity", "defi", "validator", "cosmos-sdk", "dapp"]
+uses = ["web3", "ethers", "hardhat", "wagmi", "viem", "solana", "@solana/web3-js"]
+evidence = ["blockchain", "smart contract", "smart contracts", "ethereum", "web3", "nft", "solidity", "defi"]
+
+[trading]
+search = "trading bot"
+readme = ["trading", "trading bot", "sniper bot", "stock market", "crypto price", "backtesting", "token tracker"]
+uses = ["ccxt", "yfinance", "backtrader", "ta-lib"]
+evidence = ["trading", "stock", "crypto", "backtesting"]
+
+[documents]
+search = "document management"
+readme = ["document management", "file viewer", "docx", "document editor"]
+uses = ["python-docx", "docx", "mammoth"]
+evidence = ["document management", "documents", "document"]
+
+[documentation]
+search = "documentation generator"
+readme = ["documentation tool", "documentation generator", "api documentation", "swagger", "openapi", "documentation templates"]
+uses = ["mkdocs", "sphinx", "mkdocs-material"]
+evidence = ["documentation", "docs", "swagger", "openapi"]
+
+[email-tools]
+search = "email tools"
+readme = ["email", "smtp", "mail server", "newsletter"]
+uses = ["nodemailer", "resend", "@sendgrid/mail", "yagmail"]
+evidence = ["email", "smtp", "mail"]
+
+[maps-location]
+search = "maps"
+readme = ["geolocation", "interactive map", "gis", "openstreetmap", "gps"]
+uses = ["leaflet", "folium", "geopandas", "mapbox-gl", "shapely", "react-leaflet"]
+evidence = ["map", "maps", "gis", "geospatial", "geolocation"]
+
+[simulation]
+search = "simulation"
+readme = ["simulation", "simulator", "simulate"]
+uses = ["simpy", "mesa", "pymunk", "pybullet"]
+evidence = ["simulation", "simulator"]
+
+[optimization]
+search = "optimization solver"
+readme = ["optimization", "scheduler", "scheduling algorithm", "planner written", "solver", "model predictive control", "mpc", "dynamic programming"]
+uses = ["ortools", "pulp", "cvxpy", "pyomo"]
+evidence = ["optimization", "solver", "scheduling", "control", "planning"]
+
+[bioinformatics]
+search = "bioinformatics"
+readme = ["bioinformatics", "genomics", "protein", "molecular", "dna"]
+uses = ["biopython", "rdkit", "scanpy"]
+evidence = ["bioinformatics", "genomics", "protein", "molecular"]
+
+[quantum]
+search = "quantum computing"
+readme = ["quantum computing", "quantum circuit", "qubit"]
+uses = ["qiskit", "cirq-core", "pennylane"]
+evidence = ["quantum"]
+
+[plugins]
+search = "plugin manager"
+readme = ["plugin manager", "plugin system", "plugins for"]
+uses = ["pluggy", "stevedore"]
+evidence = ["plugin", "plugins"]
+
+[script-runner]
+search = "script manager"
+readme = ["script manager", "task runner", "automation script", "automate"]
+uses = ["invoke", "nox", "schedule", "apscheduler"]
+evidence = ["script", "scripts", "task runner", "automation"]
+broad = true
+
+[time-widgets]
+search = "productivity app"
+readme = ["planner app", "to-do list", "todo app", "todo list", "pomodoro", "time tracking", "planner"]
+evidence = ["productivity", "planner", "todo", "to-do", "pomodoro"]
+
+[class-schedule]
+search = "course schedule planner"
+readme = ["class planner", "course schedule", "class schedule", "timetable"]
+evidence = ["schedule", "timetable", "courses", "course"]
+
+[movies]
+search = "movie app"
+readme = ["movie app", "movies", "tmdb", "anime", "hololive", "streaming site"]
+evidence = ["movie", "movies", "anime", "tmdb"]
+
+[music]
+search = "music player"
+readme = ["music bot", "music player", "playlist", "spotify", "listenbrainz", "scrobble"]
+uses = ["spotipy"]
+evidence = ["music", "spotify", "playlist"]
+
+[health-tracking]
+search = "health tracker"
+readme = ["period tracker", "menstrual", "health tracker", "symptom"]
+evidence = ["health", "period", "menstrual", "tracker"]
+
+[learning-code]
+search = "coding exercises"
+readme = ["learning", "tutorial", "exercises", "textbook", "book website", "companion code", "published by packt", "practice"]
+evidence = ["exercises", "tutorial", "learning", "examples"]
+broad = true
+
+[project-templates]
+search = "project template"
+readme = ["project template", "boilerplate", "starter files", "cookiecutter", "monorepo", "sample application", "scaffold"]
+uses = ["cookiecutter", "turbo"]
+evidence = ["template", "boilerplate", "starter", "scaffold"]
+broad = true

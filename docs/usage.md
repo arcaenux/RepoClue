@@ -183,6 +183,11 @@ churches or invoices, so projects without a special rule are recognised too. A
 subject counts only if your README opens with it or keeps coming back to it, and
 at most two are searched.
 
+A third list, `topics.toml`, is a safety net of technical topics such as bots,
+compilers, robots or web APIs. When the first two find fewer than three things,
+it looks at the start of your README, your project's own description and the
+libraries it uses (their names are never sent). What your README says first counts most.
+
 **Results.** Forks, archived repos, the project itself, libraries the project
 already uses and duplicates are removed. So are adult content and, for the
 built-in rules, repos with fewer than 10 stars or made only for a platform your
@@ -200,7 +205,11 @@ $ repoclue match . --need "terminal user interface" --yes
 Python project · 5 libraries
 
 RepoClue would search GitHub for:
-  1. terminal user interface  You asked for this.
+  1. terminal user interface          You asked for this.
+  2. github trending (Python only)    Your project's description mentions "github repos"
+                                      near the start.
+  3. command line tool (Python only)  Your project's description mentions "terminal" near
+                                      the start.
 Only these words are sent: no file contents, file paths or project name.
 
 5 repos that could help:
@@ -210,20 +219,20 @@ Only these words are sent: no file contents, file paths or project name.
    simple Python API. Run your apps in the terminal and a web browser.
    Why: You asked for "terminal user interface".
 
-2. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
+2. bonfy/github-trending  ★ 1,405  ·  Python  ·  Active
+   Tracking the most popular Github repos, update daily(Python version)
+   Why: Your project's description mentions "github repos" near the start.
+
+3. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
    Terminal User Interface for containers.
    Why: You asked for "terminal user interface".
 
-3. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
+4. tox-dev/tox  ★ 3,993  ·  Python  ·  Active
+   Command line driven CI frontend and development task automation tool.
+   Why: Your project's description mentions "terminal" near the start.
+
+5. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
    :computer: C++ Functional Terminal User Interface. :heart:
-   Why: You asked for "terminal user interface".
-
-4. anomalyco/opentui  ★ 14,342  ·  TypeScript  ·  Active
-   OpenTUI is a library to build terminal user interfaces (TUI)
-   Why: You asked for "terminal user interface".
-
-5. ratatui/ratatui  ★ 23,745  ·  Rust  ·  Active
-   A Rust crate for cooking up terminal user interfaces (TUIs) 👨‍🍳🐀 https://ratatui.rs
    Why: You asked for "terminal user interface".
 
 More about one: repoclue inspect owner/name
@@ -276,7 +285,7 @@ results you redirect to a file.
 | `There is no public repo called owner/name on GitHub. ...` | Check the spelling. A private repo needs a token that can see it. |
 | `Error: 'X' is not a folder.` | `match` needs a folder that exists. |
 | `Nothing was sent. To search without being asked, add --yes.` | `match` could not ask because no keyboard was attached. |
-| `RepoClue found nothing it knows how to search for in this project. ...` | No rule fits; describe what you need with `--need`. |
+| `RepoClue could not tell what this project is about in this project. ...` | No rule fits; describe what you need with `--need`. |
 | `RepoClue's rules file has a mistake: ...` | The installed `needs.toml` is invalid; the message names the rule. |
 
 ## Exit codes

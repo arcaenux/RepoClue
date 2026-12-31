@@ -85,7 +85,8 @@ project_scan.py scan_project()   walk names/extensions; open only README and
                                  dependency files; skip tokens, source code,
                                  .git, node_modules, venvs and build folders
 needs.py       find_needs()      --need text first, then needs.toml rules
-                                 and subjects.toml, closest needs first
+                                 and subjects.toml, closest needs first;
+                                 topics.toml fills in when they find little
 display.py     format_profile()  show what was learned, on this computer only
 display.py     format_plan()     show exact search words
 choose.py      read_answer()     drop, change or add needs, then show them again

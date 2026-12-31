@@ -259,3 +259,23 @@ insta = "1"
 tokio = "1"
 """
     assert parse_cargo_toml(text) == ({"serde", "insta", "tokio"}, {"app"})
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("pyproject.toml", '[project]\ndescription = "Finds  Birds"\nkeywords = ["audio"]'),
+        ("pyproject.toml", '[tool.poetry]\ndescription = "Finds Birds"\nkeywords = ["audio"]'),
+        ("package.json", '{"description": "Finds Birds", "keywords": ["audio", 3]}'),
+        ("Cargo.toml", '[package]\ndescription = "Finds Birds"\nkeywords = ["audio"]'),
+    ],
+)
+def test_the_projects_own_description_is_read(tmp_path, name, text):
+    (tmp_path / name).write_text(text, encoding="utf-8")
+    assert scan_project(tmp_path).summary == "finds birds, audio"
+
+
+@pytest.mark.parametrize("text", ["{", "[]", '{"description": 5}'])
+def test_a_broken_description_is_ignored(tmp_path, text):
+    (tmp_path / "package.json").write_text(text, encoding="utf-8")
+    assert scan_project(tmp_path).summary == ""

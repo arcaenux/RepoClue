@@ -477,6 +477,12 @@ readme = ["geolocation", "interactive map", "gis", "openstreetmap", "gps"]
 uses = ["leaflet", "folium", "geopandas", "mapbox-gl", "shapely", "react-leaflet"]
 evidence = ["map", "maps", "gis", "geospatial", "geolocation"]
 
+[math-animation]
+search = "math animation"
+readme = ["math animation", "mathematical animation", "manim"]
+uses = ["manim", "manimgl", "manimce"]
+evidence = ["animation", "animations", "math"]
+
 [simulation]
 search = "simulation"
 readme = ["simulation", "simulator", "simulate"]

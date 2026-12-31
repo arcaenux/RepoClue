@@ -50,7 +50,7 @@ Run `repoclue search --help` for every option, or see [docs/usage.md](docs/usage
 The older short form, `repoclue "web scraper"`, still works.
 
 Point RepoClue at one of your own projects and it looks at the README and
-dependency files (nothing else), works out what the project might need, and
+dependency files (with no dependency file, the `import` lines of your code), works out what the project might need, and
 finds GitHub repos that could help:
 
 ```

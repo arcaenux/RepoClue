@@ -140,9 +140,15 @@ folder.
 
 **What it reads.** Only the README and dependency files (`pyproject.toml`,
 `requirements*.txt`, `package.json`, `Cargo.toml`), and only their names and
-extensions for everything else. It never opens `.env` files, secrets or
-source code, and skips `.git`, `node_modules`, virtual environments and build
+extensions for everything else. It never opens `.env` files or
+secrets, and skips `.git`, `node_modules`, virtual environments and build
 folders. The project's name, paths and file contents are never sent.
+
+If a project has no dependency file, RepoClue learns its libraries from the
+`import` lines of its Python, JavaScript or TypeScript files instead. It keeps
+only the library names, skips files named like settings, keys or secrets, and
+shows "(from import lines)" so you know. With a dependency file, it opens no
+source code at all.
 
 **What it sends.** At most five GitHub searches, made only from generic
 words. RepoClue shows the exact words and why, and asks before sending

@@ -300,6 +300,17 @@ def test_project_with_no_known_needs_says_so_and_sends_nothing(capsys, tmp_path)
     assert respx.calls.call_count == 0
 
 
+@respx.mock
+def test_a_folder_of_projects_says_to_pick_one(capsys, tmp_path):
+    project = make_project(
+        tmp_path / "all", {"one/README.md": "# One", "two/package.json": "{}", "three/a.txt": ""}
+    )
+    code, out, _ = run(capsys, "match", str(project), "--yes")
+    assert code == 0
+    assert "This folder holds several projects: one, two." in out
+    assert respx.calls.call_count == 0
+
+
 def test_not_a_folder(capsys, tmp_path):
     code, _, err = run(capsys, "match", str(tmp_path / "missing"))
     assert code == 1

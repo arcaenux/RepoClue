@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `repoclue match [FOLDER]` looks at a project's README, dependency files and file
-  names (never source code or secrets), turns what it finds into at most five GitHub
+  names (never secrets; in source code, only import lines, and only when there is
+  no dependency file), turns what it finds into at most five GitHub
   searches and shows the exact words before sending anything. Results are filtered
   and ranked, and every result has a true reason joining a fact about the project
   with a fact from the repo. Uses built-in rules in `needs.toml` and everyday

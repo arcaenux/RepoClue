@@ -250,9 +250,10 @@ def _profile_line(profile: ProjectProfile, out: TextIO) -> str:
     """'Python project · 5 libraries · no tests, no licence'."""
     language = profile.main_language
     parts = [f"{language} project" if language else "No programming language recognised"]
-    if profile.dependency_files:
+    if profile.dependency_files or profile.from_code:
         count = len(profile.dependencies)
-        parts.append("1 library" if count == 1 else f"{count} libraries")
+        found = "1 library" if count == 1 else f"{count} libraries"
+        parts.append(found + (" (from import lines)" if profile.from_code else ""))
     else:
         parts.append("no dependency file found")
     lacks = [
@@ -275,6 +276,9 @@ def _profile_details(profile: ProjectProfile) -> list[str]:
     if profile.dependency_files:
         files = ", ".join(profile.dependency_files)
         lines.append(f"  Libraries:  {len(profile.dependencies)} found in {files}")
+    elif profile.from_code:
+        count = len(profile.dependencies)
+        lines.append(f"  Libraries:  {count} found on import lines (no dependency file)")
     else:
         lines.append("  Libraries:  no dependency file found")
     has = [label for key, label in FEATURE_NAMES.items() if profile.has(key)]

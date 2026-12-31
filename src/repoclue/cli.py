@@ -353,6 +353,10 @@ def run_match(args: argparse.Namespace) -> None:
         needs = guess_needs(profile, rules, args.need)
     else:
         needs = find_needs(profile, rules, args.need, strict=args.yes)
+    if profile.projects_inside:
+        names = ", ".join(clean_text(name) for name in profile.projects_inside[:6])
+        print(f"\nThis folder holds several projects: {names}.")
+        print("For better guesses, run repoclue match on one of them.")
     if not needs:
         print("\nRepoClue could not tell what this project is about. A README helps it most.")
         if not at_keyboard:

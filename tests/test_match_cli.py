@@ -92,8 +92,8 @@ def test_shows_the_plan_and_asks_before_sending(capsys, tmp_path):
     assert respx.calls.call_count == 0
     assert "Nothing was sent. To search without being asked, add --yes." in err
     assert "no file contents, file paths or project name" in out
-    assert "Libraries:" in out
-    assert '"pdf ocr"' in out
+    assert "Python project" in out
+    assert "1. pdf ocr (Python only)" in out
 
 
 @respx.mock
@@ -116,6 +116,37 @@ def test_answering_yes_sends_the_search(capsys, tmp_path, monkeypatch):
     assert code == 0
     assert route.called
     assert "ocrmypdf/ocrmypdf" in out
+
+
+@respx.mock
+def test_corrections_are_shown_again_before_they_are_sent(capsys, tmp_path, monkeypatch):
+    route = respx.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=OCR_RESULT))
+    monkeypatch.setattr(cli.sys, "stdin", FakeTty("-1 -2 -3 -4, read receipts\n\n"))
+    code, out, _ = run(capsys, "match", str(scanned_project(tmp_path)))
+    assert code == 0
+    sent = [call.request.url.params["q"] for call in route.calls]
+    assert sent == ["read receipts"]  # in every language
+    assert "1. read receipts  You asked for this." in out
+
+
+@respx.mock
+def test_leaving_after_a_correction_sends_nothing(capsys, tmp_path, monkeypatch):
+    monkeypatch.setattr(cli.sys, "stdin", FakeTty("-1\n"))  # then the keyboard is gone
+    code, out, _ = run(capsys, "match", str(scanned_project(tmp_path)))
+    assert code == 0
+    assert "Nothing was sent." in out
+    assert respx.calls.call_count == 0
+
+
+@respx.mock
+def test_with_no_guesses_it_asks_what_you_need(capsys, tmp_path, monkeypatch):
+    route = respx.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=OCR_RESULT))
+    monkeypatch.setattr(cli.sys, "stdin", FakeTty("\nocr\n\n"))
+    project = make_project(tmp_path / "empty", {"notes.txt": ""})
+    code, out, _ = run(capsys, "match", str(project))
+    assert code == 0
+    assert "What do you need?" in out
+    assert [call.request.url.params["q"] for call in route.calls] == ["ocr"]
 
 
 @respx.mock
@@ -220,7 +251,30 @@ def test_reason_has_both_halves(capsys, tmp_path):
     assert code == 0
     joined = " ".join(out.split())
     assert 'You use pypdf and your README mentions "scanned".' in joined
+    assert "OCRmyPDF adds an OCR text layer to scanned PDF files" in joined
+    assert "https://github.com/ocrmypdf/ocrmypdf" not in out
+
+
+@respx.mock
+def test_details_shows_everything(capsys, tmp_path):
+    respx.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=OCR_RESULT))
+    code, out, _ = run(capsys, "match", str(scanned_project(tmp_path)), "--yes", "--details")
+    assert code == 0
+    joined = " ".join(out.split())
+    assert "Libraries:" in out
+    assert "because: You use pypdf" in joined
     assert 'This repo: "OCRmyPDF adds an OCR text layer to scanned PDF files"' in joined
+    assert "https://github.com/ocrmypdf/ocrmypdf" in out
+
+
+@respx.mock
+def test_question_mark_explains_and_sends_nothing(capsys, tmp_path, monkeypatch):
+    monkeypatch.setattr(cli.sys, "stdin", FakeTty("?\nq\n"))
+    code, out, _ = run(capsys, "match", str(scanned_project(tmp_path)))
+    assert code == 0
+    assert "2: words    change number 2" in out
+    assert out.count("RepoClue would search GitHub for:") == 1  # the list is not repeated
+    assert respx.calls.call_count == 0
 
 
 # --- When there is nothing to search, or something goes wrong --------------------

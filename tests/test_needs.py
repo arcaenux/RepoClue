@@ -110,6 +110,20 @@ def test_at_most_two_subjects_strongest_first():
     assert subject_ids(text) == ["budgeting", "recipes"]
 
 
+def test_strict_guesses_use_only_the_first_lines():
+    later = "words " * 50 + "a church website"  # in the opening, but not the first lines
+    p = profile(readme=later)
+    assert [n.source for n in find_needs(p, SUBJECTS)] == ["churches"]
+    assert find_needs(p, SUBJECTS, strict=True) == []
+    first = profile(readme="a church website")
+    assert [n.source for n in find_needs(first, SUBJECTS, strict=True)] == ["churches"]
+
+
+def test_the_projects_own_language_is_not_evidence():
+    assert need_from_text("teach python", profile()).evidence == ("teach",)
+    assert need_from_text("python", profile()).evidence == ("python",)
+
+
 def test_a_closer_rule_replaces_a_subject():
     closer = GOOD.replace('uses = ["pypdf"]', 'readme = ["sermon"]\nkind = "purpose"')
     closer = closer.replace("{uses}", "x").replace('["ocr"]', '["church"]')
@@ -265,22 +279,17 @@ def test_user_need_comes_first_and_total_is_capped():
     assert all(n.source == "--need" for n in needs)
 
 
-def test_user_need_evidence_and_language():
+def test_user_need_evidence_in_every_language():
     need = need_from_text("  read   scanned PDFs ", profile())
     assert need.search == "read scanned PDFs"
     assert need.evidence == ("scanned", "pdf")
-    assert need.language == "Python"
-    assert need.fact == 'You asked for "read scanned PDFs".'
-
-
-def test_user_need_has_no_language_for_a_web_page_project():
-    need = need_from_text("dark mode", profile(languages=(("HTML", 4), ("CSS", 2))))
     assert need.language is None
+    assert need.fact == 'You asked for "read scanned PDFs".'
 
 
 def test_same_search_is_not_sent_twice():
     needs = find_needs(profile(features=()), RULES, ["testing framework"])
-    assert [n.search for n in needs].count("testing framework") == 2  # different language
+    assert [n.search for n in needs].count("testing framework") == 1
     needs = find_needs(profile(languages=(("HTML", 1),), features=()), RULES, ["x y z"])
     assert len(needs) == 1
 

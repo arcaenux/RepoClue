@@ -34,6 +34,10 @@ _TEXTS = _REQUIRED - {"evidence"} | {"language", "kind", "why"}
 _ALLOWED = _LISTS | _TEXTS
 
 OPENING = 600  # characters of README that count as its opening
+# With --yes nobody can correct a wrong guess, so only the first lines count. On 120
+# labelled READMEs this made 6 wrong guesses instead of 24, and found 18 of 29
+# subjects instead of 22.
+STRICT_OPENING = 200
 MIN_MENTIONS = 3  # uses of a subject's words that count as "about it" anywhere else
 SUBJECT_WHY = "It does a similar job, so you can see how someone else handled it."
 
@@ -239,10 +243,11 @@ def apply_rule(rule: Rule, profile: ProjectProfile) -> Need | None:
     )
 
 
-def subject_strength(rule: Rule, profile: ProjectProfile) -> tuple[int, str]:
+def subject_strength(rule: Rule, profile: ProjectProfile, strict: bool = False) -> tuple[int, str]:
     """(how much the README is about this subject, the true fact to show).
 
     0 means it is not: the words are absent, or only mentioned in passing.
+    `strict` accepts only words in the README's first lines.
     """
     text = profile.readme_text
     found = [m for word in rule.readme for m in _pattern(word).finditer(text)]
@@ -250,20 +255,24 @@ def subject_strength(rule: Rule, profile: ProjectProfile) -> tuple[int, str]:
         return 0, ""
     first = min(found, key=lambda m: m.start())
     spots = {m.start() for m in found}  # "course" inside "online course" counts once
-    if first.start() < OPENING:
+    if first.start() < (STRICT_OPENING if strict else OPENING):
         return 2 + len(spots), f'Your README mentions "{first.group()}" near the start.'
+    if strict:
+        return 0, ""
     # Two different words: "budget" three times may only be about request limits.
     if len(spots) >= MIN_MENTIONS and len({m.group().removesuffix("s") for m in found}) > 1:
         return len(spots), f'Your README mentions "{first.group()}" and similar words often.'
     return 0, ""
 
 
-def _subject_needs(profile: ProjectProfile, rules: list[Rule], others: list[Need]) -> list[Need]:
+def _subject_needs(
+    profile: ProjectProfile, rules: list[Rule], others: list[Need], strict: bool
+) -> list[Need]:
     """The subjects the README is most about, except any a closer rule already covers."""
     covered = {word for need in others if need.kind == PURPOSE for word in need.evidence}
     ranked = []
     for rule in rules:
-        strength, fact = subject_strength(rule, profile)
+        strength, fact = subject_strength(rule, profile, strict)
         need = apply_rule(rule, profile) if strength else None
         if need is not None and not covered & set(rule.evidence):
             ranked.append((strength, replace(need, fact=fact)))
@@ -272,26 +281,45 @@ def _subject_needs(profile: ProjectProfile, rules: list[Rule], others: list[Need
 
 
 def need_from_text(text: str, profile: ProjectProfile) -> Need:
-    """A need the user typed with --need, searched for as typed."""
+    """A need the user typed, searched for as typed and in every language.
+
+    What helps may be a tool to run, and then its language does not matter.
+    """
     words = re.findall(r"[a-z0-9+#]+", text.lower())
-    evidence = tuple(dict.fromkeys(w for w in words if len(w) >= 3 and w not in _STOP_WORDS))
+    language = _code_language(profile)
+    # Naming the project's language says too little about a repo to be a reason.
+    skip = _STOP_WORDS | {(language or "").lower()}
+    evidence = tuple(dict.fromkeys(w for w in words if len(w) >= 3 and w not in skip))
     # "pdfs" should find "PDF": also accept each word without a final "s".
     evidence = tuple(w[:-1] if len(w) > 3 and w.endswith("s") else w for w in evidence)
     return Need(
         search=" ".join(text.split()),
-        language=_code_language(profile),
+        language=None,
         fact=f'You asked for "{" ".join(text.split())}".',
         evidence=evidence or tuple(words),
         source=USER_NEED,
     )
 
 
-def find_needs(
-    profile: ProjectProfile, rules: list[Rule], user_needs: list[str] = ()
-) -> list[Need]:
-    """Up to MAX_SEARCHES needs: the user's own first, then the most specific rules.
+def without_repeats(needs: list[Need]) -> list[Need]:
+    """The same needs, leaving out any that would send the same search again."""
+    unique: dict[tuple[str, str | None], Need] = {}
+    for need in needs:
+        unique.setdefault((need.search.lower(), need.language), need)
+    return list(unique.values())
 
-    Rules of the same kind keep their order in the file.
+
+def guess_needs(
+    profile: ProjectProfile,
+    rules: list[Rule],
+    user_needs: list[str] = (),
+    strict: bool = False,
+) -> list[Need]:
+    """Every need found: the user's own first, then the most specific rules.
+
+    Rules of the same kind keep their order in the file. There can be more than
+    MAX_SEARCHES, so another guess can take the place of one the user drops.
+    `strict` is for when nobody will check the guesses.
     """
     needs = [need_from_text(t, profile) for t in user_needs if t.strip()]
     subjects = [rule for rule in rules if rule.kind == SUBJECT]
@@ -300,15 +328,18 @@ def find_needs(
         for rule in rules
         if rule.kind != SUBJECT and (need := apply_rule(rule, profile)) is not None
     ]
-    found += _subject_needs(profile, subjects, found)
+    found += _subject_needs(profile, subjects, found, strict)
     found.sort(key=lambda need: KINDS.index(need.kind))
     general = [need for need in found if need.kind == GENERAL]
     needs += [need for need in found if need.kind != GENERAL] + general[:MAX_GENERAL_SEARCHES]
-    unique: list[Need] = []
-    seen: set[tuple[str, str | None]] = set()
-    for need in needs:
-        key = (need.search.lower(), need.language)
-        if key not in seen:
-            seen.add(key)
-            unique.append(need)
-    return unique[:MAX_SEARCHES]
+    return without_repeats(needs)
+
+
+def find_needs(
+    profile: ProjectProfile,
+    rules: list[Rule],
+    user_needs: list[str] = (),
+    strict: bool = False,
+) -> list[Need]:
+    """The needs to search for: the first MAX_SEARCHES guesses."""
+    return guess_needs(profile, rules, user_needs, strict)[:MAX_SEARCHES]

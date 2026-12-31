@@ -131,7 +131,7 @@ How to start   Its README shows no install command.
 ## Match
 
 ```
-repoclue match [FOLDER] [--need TEXT]... [-y|--yes] [--refresh]
+repoclue match [FOLDER] [--need TEXT]... [-y|--yes] [--details] [--refresh]
 ```
 
 Looks at one project folder on this computer, works out what it might need,
@@ -146,14 +146,30 @@ folders. The project's name, paths and file contents are never sent.
 
 **What it sends.** At most five GitHub searches, made only from generic
 words. RepoClue shows the exact words and why, and asks before sending
-anything. `--yes` skips the question; without `--yes`, a pipe or no keyboard
+anything (see below). `--yes` skips the question; without `--yes`, a pipe or no keyboard
 answers means nothing is sent.
 
 | Option | What it does |
 |---|---|
-| `--need "TEXT"` | Search for something you need, e.g. `--need "read scanned PDFs"`. Can be repeated; these are searched first. |
-| `-y`, `--yes` | Search without asking first. |
+| `--need "TEXT"` | Search for something you need, e.g. `--need "read scanned PDFs"`. Can be repeated; searched first, in every language, and the best result for each comes first. |
+| `-y`, `--yes` | Search without asking first. Makes fewer, safer guesses, because nobody checks them. |
+| `--details` | Show more: everything that was read, full reasons, why each repo matters, and links. |
 | `--refresh` | Ask GitHub again instead of using saved answers. |
+
+**Correcting its guesses.** RepoClue sees words, not meaning, so some guesses
+are wrong. Under the list, type:
+
+| You type | What happens |
+|---|---|
+| Enter | Search for these |
+| `-2` | Drop number 2; the next best guess, if there is one, takes its place |
+| `2: play music offline` | Change number 2 |
+| `play music offline` | Add something you need (use commas between several) |
+| `?` | Show this list of answers |
+| `q` | Stop; nothing is sent |
+
+After every change the list is shown again, so you always see the exact words
+before they are sent.
 
 **Rules.** Built-in rules live in `src/repoclue/data/needs.toml` and are
 checked against the project's languages, libraries, README words and missing
@@ -171,7 +187,7 @@ at most two are searched.
 already uses and duplicates are removed. So are adult content and, for the
 built-in rules, repos with fewer than 10 stars or made only for a platform your
 project does not use. At most five repos are shown, picked to help in different
-ways, each with a line on why it matters. Every
+ways. `--details` adds a line on why it matters, where there is one. Every
 repo must have a true reason with two halves: a fact about your project and a
 fact from the repo's own description or topics. If no repo has one, RepoClue
 says so instead of padding the list.
@@ -181,46 +197,37 @@ says so instead of padding the list.
 ```
 $ repoclue match . --need "terminal user interface" --yes
 
-Your project (read on this computer; none of this is sent):
-  Languages:  Python (28 files)
-  Libraries:  5 found in pyproject.toml
-  Has:        tests, automatic checks (CI), a linter, a docs folder, a licence, a README
+Python project · 5 libraries
 
 RepoClue would search GitHub for:
-  1. "terminal user interface"  (only Python repos)
-     because: You asked for "terminal user interface".
+  1. terminal user interface  You asked for this.
 Only these words are sent: no file contents, file paths or project name.
 
 5 repos that could help:
 
-1. Textualize/textual  ★ 37,961  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "The lean application framework for
-   Python. Build sophisticated user interfaces with a simple Python API. Run your apps in
-   the terminal and a web…"
-   https://github.com/Textualize/textual
+1. Textualize/textual  ★ 37,983  ·  Python  ·  Active
+   The lean application framework for Python. Build sophisticated user interfaces with a
+   simple Python API. Run your apps in the terminal and a web browser.
+   Why: You asked for "terminal user interface".
 
 2. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "Terminal User Interface for
-   containers."
-   https://github.com/TomasTomecek/sen
+   Terminal User Interface for containers.
+   Why: You asked for "terminal user interface".
 
-3. whyisdifficult/jiratui  ★ 1,738  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "A Textual User Interface for
-   interacting with Atlassian Jira from your shell"
-   https://github.com/whyisdifficult/jiratui
+3. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
+   :computer: C++ Functional Terminal User Interface. :heart:
+   Why: You asked for "terminal user interface".
 
-4. npcole/npyscreen  ★ 501  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "User interfaces for the terminal
-   without all that mucking about in hyperspace."
-   https://github.com/npcole/npyscreen
+4. anomalyco/opentui  ★ 14,342  ·  TypeScript  ·  Active
+   OpenTUI is a library to build terminal user interfaces (TUI)
+   Why: You asked for "terminal user interface".
 
-5. xavierog/moulti  ★ 166  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "Moulti is a CLI-driven Terminal
-   User Interface (TUI) displaying arbitrary outputs inside visual, collapsible blocks
-   called steps."
-   https://github.com/xavierog/moulti
+5. ratatui/ratatui  ★ 23,745  ·  Rust  ·  Active
+   A Rust crate for cooking up terminal user interfaces (TUIs) 👨‍🍳🐀 https://ratatui.rs
+   Why: You asked for "terminal user interface".
 
-More about any of them: repoclue inspect owner/name
+More about one: repoclue inspect owner/name
+Links and full reasons: add --details
 ```
 
 ## Saved answers (cache)

@@ -1,4 +1,5 @@
 import io
+from dataclasses import replace
 
 from repoclue.display import (
     format_matches,
@@ -105,16 +106,16 @@ NEED = Need(
 )
 
 
-def shown_matches(matches, width=80, encoding="utf-8"):
+def shown_matches(matches, width=80, encoding="utf-8", details=False):
     out = stream(encoding)
-    format_matches(matches, out=out, width=width)
+    format_matches(matches, out=out, width=width, details=details)
     out.flush()
-    return out.buffer.getvalue().decode(encoding)
+    return out.buffer.getvalue().decode(encoding).replace("\r\n", "\n")
 
 
 def test_profile_says_what_was_read_and_what_is_missing():
     out = io.StringIO()
-    format_profile(PROFILE, out=out)
+    format_profile(PROFILE, out=out, details=True)
     text = out.getvalue()
     assert "read on this computer" in text
     assert "Python (20 files), HTML (3 files)" in text
@@ -126,7 +127,7 @@ def test_profile_says_what_was_read_and_what_is_missing():
 def test_profile_with_nothing_to_report_and_huge_folder():
     empty = ProjectProfile((), frozenset(), (), frozenset({"x"}), "", frozenset(), 20_000, True)
     out = io.StringIO()
-    format_profile(empty, out=out)
+    format_profile(empty, out=out, details=True)
     text = out.getvalue()
     assert "none recognised" in text
     assert "no dependency file found" in text
@@ -135,7 +136,7 @@ def test_profile_with_nothing_to_report_and_huge_folder():
 
 def test_plan_shows_exact_words_fact_and_privacy_line():
     out = io.StringIO()
-    format_plan([NEED], out=out)
+    format_plan([NEED], out=out, details=True)
     text = out.getvalue()
     assert '1. "pdf ocr"  (only Python repos)' in text
     assert 'because: You use pypdf and your README mentions "scan".' in text
@@ -166,7 +167,7 @@ def match(name="alice/ocr", **changes):
 
 
 def test_matches_join_the_two_halves_of_the_reason():
-    text = shown_matches([match()])
+    text = shown_matches([match()], details=True)
     assert "1 repo that could help:" in text
     assert "1. alice/ocr  ★ 1,234  ·  Python  ·  Active" in text
     assert 'You use pypdf and your README mentions "scan". This repo: "OCR engine"' in text
@@ -182,10 +183,10 @@ def test_matches_on_plain_terminal_use_plain_symbols():
 
 def test_truncated_description_keeps_its_closing_quote():
     long_fact = 'This repo: "' + "word " * 60
-    text = shown_matches([match(repo_fact=long_fact)])
+    text = shown_matches([match(repo_fact=long_fact)], details=True)
     joined = " ".join(text.split())
     assert 'word…"' in joined  # shortened, and the quote closed after the cut
-    plain = shown_matches([match(repo_fact=long_fact)], encoding="cp1252")
+    plain = shown_matches([match(repo_fact=long_fact)], details=True, encoding="cp1252")
     assert 'word..."' in " ".join(plain.split())
 
 
@@ -199,3 +200,62 @@ def test_match_hostile_repo_text_is_cleaned():
     text = shown_matches([match(full_name="a/\x1b[31mevil", repo_fact="OCR\x1b[2J")])
     assert "\x1b" not in text
     assert "a/evil" in text
+
+
+# --- match: the short layout, which is the default -------------------------------
+
+
+def test_short_profile_is_one_line():
+    out = stream("utf-8")
+    format_profile(PROFILE, out=out, width=100)
+    out.flush()
+    lines = out.buffer.getvalue().decode("utf-8").split("\n")
+    assert lines[1].startswith("Python project · 1 library · no automatic checks (CI), no linter,")
+    assert "no a " not in lines[1]
+
+
+def test_short_profile_with_nothing_to_report():
+    empty = ProjectProfile((), frozenset(), (), frozenset({"x"}), "", frozenset(), 20_000, True)
+    out = stream("cp1252")
+    format_profile(empty, out=out, width=200)
+    out.flush()
+    text = out.buffer.getvalue().decode("cp1252")
+    assert "No programming language recognised - no dependency file found - no tests" in text
+    assert "20,000" in text  # the warning is never hidden
+
+
+def test_short_plan_still_shows_everything_that_is_sent():
+    out = io.StringIO()
+    typed = Need("event calendar", None, 'You asked for "event calendar".', (), "--need")
+    format_plan([NEED, typed], out=out, width=100)
+    text = out.getvalue()
+    assert '1. pdf ocr (Python only)  You use pypdf and your README mentions "scan".' in text
+    assert "2. event calendar         You asked for this." in text
+    assert "Only these words are sent" in text
+
+
+def test_short_plan_never_cuts_long_search_words():
+    long = Need("words " * 12 + "end", None, "A fact.", (), "rule")
+    out = io.StringIO()
+    format_plan([long, NEED], out=out, width=60)
+    text = out.getvalue()
+    assert "words " * 12 + "end\n     A fact." in text
+    assert max(len(line) for line in text.splitlines() if "words words" not in line) <= 72
+
+
+def test_short_match_gives_description_and_reason_only():
+    text = shown_matches([match(need=replace(NEED, why="Because."))])
+    assert "1. alice/ocr  ★ 1,234  ·  Python  ·  Active\n   OCR engine\n   Why: You use" in text
+    assert "https://" not in text
+    assert "Why it matters" not in text
+    assert "--details" in text
+
+
+def test_short_match_names_the_tag_when_the_description_does_not_explain_it():
+    text = shown_matches([match(description="", topic="text-recognition")])
+    assert 'This repo is tagged "text-recognition".' in " ".join(text.split())
+
+
+def test_short_layouts_clean_untrusted_text():
+    hostile = match(full_name="a/\x1b[31mevil", description="OCR\x1b[2J", topic="t\x1b]0;x\x07")
+    assert "\x1b" not in shown_matches([hostile])

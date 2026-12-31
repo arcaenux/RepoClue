@@ -35,6 +35,9 @@ WEIGHTS = {
     "stars_cap": 4.0,
     # It has a licence, so the project could actually use it.
     "has_license": 1.0,
+    # Only for needs the user typed, which are searched in every language: a repo in
+    # the project's own language may also be usable inside it.
+    "own_language": 2.0,
     # How closely the need is tied to this project (see KINDS in needs.py).
     PURPOSE: 3.0,
     SUBJECT: 2.0,
@@ -74,6 +77,7 @@ class Match:
     need: Need
     repo_fact: str  # why this repo fits, from its own description or topics
     score: float
+    topic: str = ""  # the tag that shows it fits, when its description does not
 
     @property
     def reason(self) -> str:
@@ -117,6 +121,15 @@ def repo_fact(repo: dict, evidence: tuple[str, ...]) -> tuple[str | None, int, b
             return f'This repo, tagged "{topic}": "{description}"', found, True
         return f'This repo is tagged "{topic}".', found, True
     return None, 0, False
+
+
+def _telling_topic(repo: dict, evidence: tuple[str, ...]) -> str:
+    """The topic that shows this repo fits, or "" if its description already does."""
+    description = _text(repo.get("description")).lower()
+    if any(_has_word(description, word) for word in evidence):
+        return ""
+    topics = [t for t in repo.get("topics") or [] if isinstance(t, str)]
+    return next(filter(None, (_topic_with(topics, word) for word in evidence)), "")
 
 
 def _stars(repo: dict) -> int:
@@ -169,7 +182,10 @@ def _for_other_platform(repo: dict, profile: ProjectProfile) -> bool:
 
 
 def _choose(candidates: list[Match]) -> list[Match]:
-    """Pick a varied set: after each pick, more of the same need is worth less."""
+    """Pick a varied set: after each pick, more of the same need is worth less.
+
+    The best result for each need the user typed comes before everything else.
+    """
     chosen: list[Match] = []
     left = list(candidates)
     per_need: Counter[str] = Counter()
@@ -178,7 +194,8 @@ def _choose(candidates: list[Match]) -> list[Match]:
         return match.score * WEIGHTS["repeat_share"] ** per_need[match.need.search]
 
     while left and len(chosen) < MAX_RESULTS:
-        best = max(left, key=worth)
+        asked = [m for m in left if m.need.source == USER_NEED and not per_need[m.need.search]]
+        best = max(asked or left, key=worth)
         chosen.append(best)
         left.remove(best)
         per_need[best.need.search] += 1
@@ -219,6 +236,8 @@ def rank_matches(
             points = score(found, in_topics, rank, len(repos), repo, activity)
             if points < MIN_SCORE:
                 continue
+            if need.source == USER_NEED and repo.get("language") == profile.main_language:
+                points += WEIGHTS["own_language"]
             points += WEIGHTS[need.kind]  # after the bar: it changes the order, not the standard
             full_name = _text(repo.get("full_name"))
             key = full_name.lower()
@@ -234,6 +253,7 @@ def rank_matches(
                 need=need,
                 repo_fact=fact,
                 score=points,
+                topic=_telling_topic(repo, need.evidence),
             )
 
     return _choose(list(best.values()))

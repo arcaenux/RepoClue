@@ -2,7 +2,7 @@
 
 import pytest
 
-from repoclue.choose import CHANGED, SEARCH, STOP, read_answer
+from repoclue.choose import CHANGED, HELP, SEARCH, STOP, read_answer
 from repoclue.needs import MAX_SEARCHES, Need
 from repoclue.project_scan import ProjectProfile
 
@@ -80,3 +80,8 @@ def test_numbers_outside_the_shown_five_are_refused():
 def test_typing_a_need_twice_keeps_one():
     first = read_answer("play records", [], PROFILE).needs
     assert len(read_answer("Play Records", first, PROFILE).needs) == 1
+
+
+@pytest.mark.parametrize("text", ["?", " help ", "H"])
+def test_asking_for_help_changes_nothing(text):
+    assert searches(text) == (HELP, ["music", "habits", "linter"], [])

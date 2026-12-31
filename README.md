@@ -56,45 +56,37 @@ finds GitHub repos that could help:
 ```
 $ repoclue match . --need "terminal user interface" --yes
 
-Your project (read on this computer; none of this is sent):
-  Languages:  Python (30 files)
-  Libraries:  5 found in pyproject.toml
-  Has:        tests, automatic checks (CI), a linter, a docs folder, a licence, a README
+Python project · 5 libraries
 
 RepoClue would search GitHub for:
-  1. "terminal user interface"
-     because: You asked for "terminal user interface".
+  1. terminal user interface  You asked for this.
 Only these words are sent: no file contents, file paths or project name.
 
 5 repos that could help:
 
 1. Textualize/textual  ★ 37,983  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "The lean application framework for
-   Python. Build sophisticated user interfaces with a simple Python API. Run your apps in
-   the terminal and a web…"
-   https://github.com/Textualize/textual
+   The lean application framework for Python. Build sophisticated user interfaces with a
+   simple Python API. Run your apps in the terminal and a web browser.
+   Why: You asked for "terminal user interface".
 
 2. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "Terminal User Interface for
-   containers."
-   https://github.com/TomasTomecek/sen
+   Terminal User Interface for containers.
+   Why: You asked for "terminal user interface".
 
 3. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
-   You asked for "terminal user interface". This repo: ":computer: C++ Functional Terminal
-   User Interface. :heart:"
-   https://github.com/ArthurSonzogni/FTXUI
+   :computer: C++ Functional Terminal User Interface. :heart:
+   Why: You asked for "terminal user interface".
 
 4. anomalyco/opentui  ★ 14,342  ·  TypeScript  ·  Active
-   You asked for "terminal user interface". This repo: "OpenTUI is a library to build
-   terminal user interfaces (TUI)"
-   https://github.com/anomalyco/opentui
+   OpenTUI is a library to build terminal user interfaces (TUI)
+   Why: You asked for "terminal user interface".
 
 5. ratatui/ratatui  ★ 23,745  ·  Rust  ·  Active
-   You asked for "terminal user interface". This repo: "A Rust crate for cooking up terminal
-   user interfaces (TUIs) 👨‍🍳🐀 https://ratatui.rs"
-   https://github.com/ratatui/ratatui
+   A Rust crate for cooking up terminal user interfaces (TUIs) 👨‍🍳🐀 https://ratatui.rs
+   Why: You asked for "terminal user interface".
 
-More about any of them: repoclue inspect owner/name
+More about one: repoclue inspect owner/name
+Links and full reasons: add --details
 ```
 
 Without `--need`, RepoClue uses its rules (for example: a Python project

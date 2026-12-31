@@ -60,6 +60,15 @@ def test_topic_can_be_the_repo_fact():
     assert (found, in_topics) == (1, True)
 
 
+def test_topic_is_named_only_when_the_description_does_not_show_the_fit():
+    repos = [
+        repo("a/tagged", "A tool", topics=["text-recognition"]),
+        repo("a/described", "An OCR tool", topics=["ocr"]),
+    ]
+    found = {m.full_name: m.topic for m in rank_matches(PROFILE, [(OCR, repos)], NOW)}
+    assert found == {"a/tagged": "text-recognition", "a/described": ""}
+
+
 def test_no_true_reason_means_not_shown():
     # Popular, but nothing in its description or topics is about OCR.
     famous = repo("big/pdf-kit", "The best PDF toolkit", stars=90_000)

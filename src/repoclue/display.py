@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import TextIO
 
 from repoclue.matching import Match
-from repoclue.needs import Need
+from repoclue.needs import USER_NEED, Need
 from repoclue.project_scan import CI, DOCS, LICENSE, LINT, README, TESTS, ProjectProfile
 from repoclue.repo_report import ACTIVE, ARCHIVED, NOT_STATED, QUIET, RepoReport
 from repoclue.text import clean_text
@@ -210,12 +210,62 @@ FEATURE_NAMES = {
     LICENSE: "a licence",
     README: "a README",
 }
-REPO_FACT_LIMIT = 160
+REPO_FACT_LIMIT = 160  # characters of a repo description to show
+MAX_WORDS_COLUMN = 36  # search words longer than this get a line of their own
 
 
-def format_profile(profile: ProjectProfile, out: TextIO | None = None) -> None:
-    """What RepoClue understood about the project, read on this computer."""
+def _screen_width(width: int | None) -> int:
+    if width is None:
+        width = min(shutil.get_terminal_size().columns, MAX_WIDTH)
+    return max(width, 50)
+
+
+def _indented(text: str, width: int, first: str = "   ", rest: str = "   ") -> str:
+    return textwrap.fill(text, width=width, initial_indent=first, subsequent_indent=rest)
+
+
+def format_profile(
+    profile: ProjectProfile,
+    out: TextIO | None = None,
+    width: int | None = None,
+    details: bool = False,
+) -> None:
+    """What RepoClue understood about the project, read on this computer.
+
+    One line by default; `details` lists everything that was found.
+    """
     out = out or sys.stdout
+    if details:
+        lines = _profile_details(profile)
+    else:
+        lines = ["", _indented(_profile_line(profile, out), _screen_width(width), "", "")]
+    if profile.stopped_early:
+        lines.append(
+            f"  (Very large folder: only the first {profile.files_seen:,} files were counted.)"
+        )
+    print("\n".join(lines), file=out)
+
+
+def _profile_line(profile: ProjectProfile, out: TextIO) -> str:
+    """'Python project · 5 libraries · no tests, no licence'."""
+    language = profile.main_language
+    parts = [f"{language} project" if language else "No programming language recognised"]
+    if profile.dependency_files:
+        count = len(profile.dependencies)
+        parts.append("1 library" if count == 1 else f"{count} libraries")
+    else:
+        parts.append("no dependency file found")
+    lacks = [
+        f"no {label.removeprefix('a ')}"
+        for key, label in FEATURE_NAMES.items()
+        if not profile.has(key)
+    ]
+    if lacks:
+        parts.append(", ".join(lacks))
+    return (" · " if supports_unicode(out) else " - ").join(parts)
+
+
+def _profile_details(profile: ProjectProfile) -> list[str]:
     lines = ["", "Your project (read on this computer; none of this is sent):"]
     if profile.languages:
         shown = ", ".join(f"{name} ({count} files)" for name, count in profile.languages[:3])
@@ -233,34 +283,64 @@ def format_profile(profile: ProjectProfile, out: TextIO | None = None) -> None:
         lines.append(f"  Has:        {', '.join(has)}")
     if lacks:
         lines.append(f"  No:         {', '.join(lacks)}")
-    if profile.stopped_early:
-        lines.append(
-            f"  (Very large folder: only the first {profile.files_seen:,} files were counted.)"
-        )
-    print("\n".join(lines), file=out)
+    return lines
 
 
-def format_plan(needs: list[Need], out: TextIO | None = None) -> None:
-    """The exact searches RepoClue would send, and why."""
+def format_plan(
+    needs: list[Need],
+    out: TextIO | None = None,
+    width: int | None = None,
+    details: bool = False,
+) -> None:
+    """The exact searches RepoClue would send, and why.
+
+    Both layouts show every word that would leave this computer, including the
+    language filter. `details` only gives the reasons more room.
+    """
     out = out or sys.stdout
     lines = ["", "RepoClue would search GitHub for:"]
-    for number, need in enumerate(needs, 1):
-        words = f'"{clean_text(need.search)}"'
-        if need.language:
-            words += f"  (only {need.language} repos)"
-        lines.append(f"  {number}. {words}")
-        lines.append(f"     because: {clean_text(need.fact)}")
+    if details:
+        for number, need in enumerate(needs, 1):
+            words = f'"{clean_text(need.search)}"'
+            if need.language:
+                words += f"  (only {need.language} repos)"
+            lines.append(f"  {number}. {words}")
+            lines.append(f"     because: {clean_text(need.fact)}")
+    else:
+        lines += _plan_table(needs, _screen_width(width))
     lines.append("Only these words are sent: no file contents, file paths or project name.")
     print("\n".join(lines), file=out)
 
 
+def _plan_table(needs: list[Need], width: int) -> list[str]:
+    """Search words on the left, the reason for them on the right."""
+    words = [
+        clean_text(need.search) + (f" ({need.language} only)" if need.language else "")
+        for need in needs
+    ]
+    column = max((len(w) for w in words if len(w) <= MAX_WORDS_COLUMN), default=0)
+    lines = []
+    for number, (need, label) in enumerate(zip(needs, words, strict=True), 1):
+        reason = "You asked for this." if need.source == USER_NEED else clean_text(need.fact)
+        start = f"  {number}. {label}"
+        if len(label) > column:  # too long for the column: the reason goes below
+            lines.append(start)
+            lines.append(_indented(reason, width, " " * 5, " " * 5))
+        else:
+            indent = " " * (column + 7)
+            lines.append(_indented(reason, width, start.ljust(column + 7), indent))
+    return lines
+
+
 def format_matches(
-    matches: list[Match], out: TextIO | None = None, width: int | None = None
+    matches: list[Match],
+    out: TextIO | None = None,
+    width: int | None = None,
+    details: bool = False,
 ) -> None:
+    """The repos found, each with a true reason. `details` adds links and more."""
     out = out or sys.stdout
-    if width is None:
-        width = min(shutil.get_terminal_size().columns, MAX_WIDTH)
-    width = max(width, 50)
+    width = _screen_width(width)
     if not matches:
         print(
             "\nNothing strong found. No result had a description or topics that clearly "
@@ -278,23 +358,33 @@ def format_matches(
             header += f"  {dot}  {language}"
         header += f"  {dot}  {match.activity}"
         lines.append(header)
-        fact = shorten(clean_text(match.repo_fact), REPO_FACT_LIMIT, out)
-        if fact.count('"') % 2:
-            fact += '"'  # the description was shortened: close the quote
-        reason = f"{clean_text(match.need.fact)} {fact}"
-        lines.append(
-            textwrap.fill(reason, width=width, initial_indent="   ", subsequent_indent="   ")
-        )
-        if match.need.why:
-            lines.append(
-                textwrap.fill(
-                    f"Why it matters: {clean_text(match.need.why)}",
-                    width=width,
-                    initial_indent="   ",
-                    subsequent_indent="   ",
-                )
-            )
-        lines.append(f"   {clean_text(match.url)}")
+        lines += _match_details(match, out, width) if details else _match_short(match, out, width)
         lines.append("")
-    lines.append("More about any of them: repoclue inspect owner/name")
+    lines.append("More about one: repoclue inspect owner/name")
+    if not details:
+        lines.append("Links and full reasons: add --details")
     print("\n".join(lines), file=out)
+
+
+def _match_short(match: Match, out: TextIO, width: int) -> list[str]:
+    """What the repo says it is, then why it is here."""
+    lines = []
+    description = shorten(clean_text(match.description), REPO_FACT_LIMIT, out)
+    if description:
+        lines.append(_indented(description, width))
+    reason = f"Why: {clean_text(match.need.fact)}"
+    if match.topic:  # the description alone does not show why it fits
+        reason += f' This repo is tagged "{clean_text(match.topic)}".'
+    lines.append(_indented(reason, width))
+    return lines
+
+
+def _match_details(match: Match, out: TextIO, width: int) -> list[str]:
+    fact = shorten(clean_text(match.repo_fact), REPO_FACT_LIMIT, out)
+    if fact.count('"') % 2:
+        fact += '"'  # the description was shortened: close the quote
+    lines = [_indented(f"{clean_text(match.need.fact)} {fact}", width)]
+    if match.need.why:
+        lines.append(_indented(f"Why it matters: {clean_text(match.need.why)}", width))
+    lines.append(f"   {clean_text(match.url)}")
+    return lines

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   subjects in `subjects.toml`; `--need TEXT`
   adds your own search. Before searching you can drop, change or add to its
   guesses; `--yes` skips the question and makes fewer, safer guesses.
+  Screens are short by default; `--details` shows links and full reasons.
 - `repoclue inspect REPO` explains one repo at a glance: what it is, who it is for,
   whether it is alive, its licence and how to start. Takes `owner/name` or a GitHub link.
 - `repoclue search QUERY` command. The old form, `repoclue QUERY`, still works.

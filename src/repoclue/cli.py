@@ -11,7 +11,7 @@ from typing import NoReturn
 
 from repoclue import __version__
 from repoclue.cache import Cache, default_cache_dir
-from repoclue.choose import SEARCH, STOP, read_answer
+from repoclue.choose import HELP, SEARCH, STOP, read_answer
 from repoclue.display import (
     format_matches,
     format_plan,
@@ -136,6 +136,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--yes",
         action="store_true",
         help="search without asking first; makes fewer, safer guesses",
+    )
+    match.add_argument(
+        "--details",
+        action="store_true",
+        help="show more: what was read, full reasons, why each repo matters, and links",
     )
     match.add_argument(
         "--refresh",
@@ -286,15 +291,17 @@ def run_inspect(args: argparse.Namespace) -> None:
 RESULTS_PER_SEARCH = 20  # candidates fetched per search, before filtering
 
 
+SHORT_HOW_TO_ANSWER = "Enter = search, -2 = drop number 2, or type what you need. ? = help"
+
 HOW_TO_ANSWER = """
 Enter       search for these
 -2          drop number 2
 2: words    change number 2
 words       add something you need (commas between several)
-q           stop"""
+q           stop; nothing is sent"""
 
 
-def choose_needs(guesses: list[Need], profile: ProjectProfile) -> list[Need]:
+def choose_needs(guesses: list[Need], profile: ProjectProfile, details: bool = False) -> list[Need]:
     """Show the guesses and let the user correct them. An empty list means stop.
 
     The list is shown again after every change, so the user always sees the
@@ -302,16 +309,20 @@ def choose_needs(guesses: list[Need], profile: ProjectProfile) -> list[Need]:
     """
     while True:
         if guesses:
-            format_plan(guesses[:MAX_SEARCHES])
-            print(HOW_TO_ANSWER)
+            format_plan(guesses[:MAX_SEARCHES], details=details)
+            print(HOW_TO_ANSWER if details else SHORT_HOW_TO_ANSWER)
         else:
             print("\nWhat do you need? Say it in a few words, or type q to stop.")
-        try:
-            text = input("> ")
-        except (EOFError, KeyboardInterrupt):
-            print()
-            return []
-        answer = read_answer(text, guesses, profile)
+        while True:
+            try:
+                text = input("> ")
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return []
+            answer = read_answer(text, guesses, profile)
+            if answer.action != HELP:
+                break
+            print(f"{HOW_TO_ANSWER}\n")  # the list is still on screen, so only ask again
         if answer.action == STOP:
             return []
         if answer.action == SEARCH:
@@ -330,7 +341,7 @@ def run_match(args: argparse.Namespace) -> None:
     except RuleError as error:
         fail(f"RepoClue's rules file has a mistake: {error}")
     profile = scan_project(folder)
-    format_profile(profile)
+    format_profile(profile, details=args.details)
     at_keyboard = sys.stdin.isatty() and not args.yes
     if at_keyboard:
         needs = guess_needs(profile, rules, args.need)
@@ -342,12 +353,12 @@ def run_match(args: argparse.Namespace) -> None:
             print('Say what you need instead, e.g. repoclue match . --need "read scanned PDFs"')
             return
     if at_keyboard:
-        needs = choose_needs(needs, profile)
+        needs = choose_needs(needs, profile, args.details)
         if not needs:
             print("Nothing was sent.")
             return
     else:
-        format_plan(needs)
+        format_plan(needs, details=args.details)
         if not args.yes:
             fail("Nothing was sent. To search without being asked, add --yes.")
 
@@ -359,7 +370,7 @@ def run_match(args: argparse.Namespace) -> None:
                 need.search, language=need.language, limit=RESULTS_PER_SEARCH
             )
             searches.append((need, result.get("items") or []))
-    format_matches(rank_matches(profile, searches))
+    format_matches(rank_matches(profile, searches), details=args.details)
 
 
 def main(argv: list[str] | None = None) -> None:

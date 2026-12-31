@@ -77,6 +77,7 @@ class Match:
     need: Need
     repo_fact: str  # why this repo fits, from its own description or topics
     score: float
+    topic: str = ""  # the tag that shows it fits, when its description does not
 
     @property
     def reason(self) -> str:
@@ -120,6 +121,15 @@ def repo_fact(repo: dict, evidence: tuple[str, ...]) -> tuple[str | None, int, b
             return f'This repo, tagged "{topic}": "{description}"', found, True
         return f'This repo is tagged "{topic}".', found, True
     return None, 0, False
+
+
+def _telling_topic(repo: dict, evidence: tuple[str, ...]) -> str:
+    """The topic that shows this repo fits, or "" if its description already does."""
+    description = _text(repo.get("description")).lower()
+    if any(_has_word(description, word) for word in evidence):
+        return ""
+    topics = [t for t in repo.get("topics") or [] if isinstance(t, str)]
+    return next(filter(None, (_topic_with(topics, word) for word in evidence)), "")
 
 
 def _stars(repo: dict) -> int:
@@ -243,6 +253,7 @@ def rank_matches(
                 need=need,
                 repo_fact=fact,
                 score=points,
+                topic=_telling_topic(repo, need.evidence),
             )
 
     return _choose(list(best.values()))

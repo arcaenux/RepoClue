@@ -11,10 +11,11 @@ from dataclasses import dataclass, field
 from repoclue.needs import MAX_SEARCHES, Need, need_from_text, without_repeats
 from repoclue.project_scan import ProjectProfile
 
-SEARCH, STOP, CHANGED = "search", "stop", "changed"
+SEARCH, STOP, CHANGED, HELP = "search", "stop", "changed", "help"
 
 _YES = {"", "y", "yes"}
 _NO = {"n", "no", "q", "quit", "exit"}
+_HELP = {"?", "h", "help"}
 _DROP = re.compile(r"-\s*\d+(?:\s+-?\s*\d+)*")  # "-2" or "-2 -3" or "-2 3"
 _REPLACE = re.compile(r"(\d+)\s*[:=]\s*(.+)")  # "2: play music"
 MAX_NEED_LENGTH = 200  # GitHub allows 256 characters, and RepoClue adds the language
@@ -22,7 +23,7 @@ MAX_NEED_LENGTH = 200  # GitHub allows 256 characters, and RepoClue adds the lan
 
 @dataclass(frozen=True)
 class Answer:
-    action: str  # SEARCH, STOP or CHANGED
+    action: str  # SEARCH, STOP, CHANGED or HELP
     needs: list[Need]  # every guess still in play; the first MAX_SEARCHES are shown
     notes: list[str] = field(default_factory=list)  # what was not understood, in plain words
 
@@ -32,6 +33,8 @@ def read_answer(text: str, needs: list[Need], profile: ProjectProfile) -> Answer
     whole = text.strip().lower()
     if whole in _NO:
         return Answer(STOP, needs)
+    if whole in _HELP:
+        return Answer(HELP, needs)
     if whole in _YES:
         if needs:
             return Answer(SEARCH, needs)

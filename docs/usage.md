@@ -131,7 +131,7 @@ How to start   Its README shows no install command.
 ## Match
 
 ```
-repoclue match [FOLDER] [--need TEXT]... [-y|--yes] [--refresh]
+repoclue match [FOLDER] [--need TEXT]... [-y|--yes] [--details] [--refresh]
 ```
 
 Looks at one project folder on this computer, works out what it might need,
@@ -153,6 +153,7 @@ answers means nothing is sent.
 |---|---|
 | `--need "TEXT"` | Search for something you need, e.g. `--need "read scanned PDFs"`. Can be repeated; searched first, in every language, and the best result for each comes first. |
 | `-y`, `--yes` | Search without asking first. Makes fewer, safer guesses, because nobody checks them. |
+| `--details` | Show more: everything that was read, full reasons, why each repo matters, and links. |
 | `--refresh` | Ask GitHub again instead of using saved answers. |
 
 **Correcting its guesses.** RepoClue sees words, not meaning, so some guesses
@@ -164,6 +165,7 @@ are wrong. Under the list, type:
 | `-2` | Drop number 2; the next best guess, if there is one, takes its place |
 | `2: play music offline` | Change number 2 |
 | `play music offline` | Add something you need (use commas between several) |
+| `?` | Show this list of answers |
 | `q` | Stop; nothing is sent |
 
 After every change the list is shown again, so you always see the exact words
@@ -185,7 +187,7 @@ at most two are searched.
 already uses and duplicates are removed. So are adult content and, for the
 built-in rules, repos with fewer than 10 stars or made only for a platform your
 project does not use. At most five repos are shown, picked to help in different
-ways, each with a line on why it matters. Every
+ways. `--details` adds a line on why it matters, where there is one. Every
 repo must have a true reason with two halves: a fact about your project and a
 fact from the repo's own description or topics. If no repo has one, RepoClue
 says so instead of padding the list.
@@ -195,45 +197,37 @@ says so instead of padding the list.
 ```
 $ repoclue match . --need "terminal user interface" --yes
 
-Your project (read on this computer; none of this is sent):
-  Languages:  Python (30 files)
-  Libraries:  5 found in pyproject.toml
-  Has:        tests, automatic checks (CI), a linter, a docs folder, a licence, a README
+Python project · 5 libraries
 
 RepoClue would search GitHub for:
-  1. "terminal user interface"
-     because: You asked for "terminal user interface".
+  1. terminal user interface  You asked for this.
 Only these words are sent: no file contents, file paths or project name.
 
 5 repos that could help:
 
 1. Textualize/textual  ★ 37,983  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "The lean application framework for
-   Python. Build sophisticated user interfaces with a simple Python API. Run your apps in
-   the terminal and a web…"
-   https://github.com/Textualize/textual
+   The lean application framework for Python. Build sophisticated user interfaces with a
+   simple Python API. Run your apps in the terminal and a web browser.
+   Why: You asked for "terminal user interface".
 
 2. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "Terminal User Interface for
-   containers."
-   https://github.com/TomasTomecek/sen
+   Terminal User Interface for containers.
+   Why: You asked for "terminal user interface".
 
 3. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
-   You asked for "terminal user interface". This repo: ":computer: C++ Functional Terminal
-   User Interface. :heart:"
-   https://github.com/ArthurSonzogni/FTXUI
+   :computer: C++ Functional Terminal User Interface. :heart:
+   Why: You asked for "terminal user interface".
 
 4. anomalyco/opentui  ★ 14,342  ·  TypeScript  ·  Active
-   You asked for "terminal user interface". This repo: "OpenTUI is a library to build
-   terminal user interfaces (TUI)"
-   https://github.com/anomalyco/opentui
+   OpenTUI is a library to build terminal user interfaces (TUI)
+   Why: You asked for "terminal user interface".
 
 5. ratatui/ratatui  ★ 23,745  ·  Rust  ·  Active
-   You asked for "terminal user interface". This repo: "A Rust crate for cooking up terminal
-   user interfaces (TUIs) 👨‍🍳🐀 https://ratatui.rs"
-   https://github.com/ratatui/ratatui
+   A Rust crate for cooking up terminal user interfaces (TUIs) 👨‍🍳🐀 https://ratatui.rs
+   Why: You asked for "terminal user interface".
 
-More about any of them: repoclue inspect owner/name
+More about one: repoclue inspect owner/name
+Links and full reasons: add --details
 ```
 
 ## Saved answers (cache)

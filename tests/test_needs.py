@@ -9,10 +9,12 @@ from repoclue.needs import (
     RuleError,
     find_mention,
     find_needs,
+    guess_needs,
     load_rules,
     need_from_text,
     parse_rules,
     parse_subjects,
+    parse_topics,
 )
 from repoclue.project_scan import ProjectProfile
 
@@ -351,3 +353,87 @@ def test_shipped_rules_ignore_misleading_words(readme, rule):
 def test_shipped_rules_still_find_real_needs(readme, rule):
     p = profile(dependencies={"react", "express"}, readme=readme)
     assert rule in [n.source for n in find_needs(p, load_rules())]
+
+
+# --- Technical topics: something sensible for almost every project -----------------
+
+
+TOPICS = """
+[games]
+search = "game engine"
+readme = ["game", "godot"]
+uses = ["pygame"]
+evidence = ["game"]
+
+[robots]
+search = "robot navigation"
+readme = ["robot"]
+evidence = ["robot"]
+
+[terminal]
+search = "command line tool"
+readme = ["terminal"]
+evidence = ["cli"]
+broad = true
+"""
+
+
+def topic_project(readme="", summary="", dependencies=()):
+    return ProjectProfile(
+        languages=(("Python", 5),),
+        dependencies=frozenset(dependencies),
+        dependency_files=(),
+        own_names=frozenset(),
+        readme_text=readme,
+        features=frozenset(),
+        files_seen=5,
+        stopped_early=False,
+        summary=summary,
+    )
+
+
+def topic_searches(project, strict=False):
+    return [n.search for n in guess_needs(project, parse_topics(TOPICS), strict=strict)]
+
+
+def test_a_library_alone_is_a_clue_and_its_name_is_not_sent():
+    [need] = guess_needs(topic_project(dependencies=["pygame"]), parse_topics(TOPICS))
+    assert need.search == "game engine"
+    assert need.fact == "You use pygame."
+    assert topic_searches(topic_project(dependencies=["pygame"]), strict=True) == []
+
+
+def test_the_projects_own_description_is_a_clue():
+    [need] = guess_needs(topic_project(summary="a robot that paints"), parse_topics(TOPICS))
+    assert need.search == "robot navigation"
+    assert need.fact == 'Your project\'s description mentions "robot" near the start.'
+
+
+def test_what_the_readme_says_first_comes_first():
+    readme = "a robot for the garden. " + "x" * 300 + " it can play a game"
+    assert topic_searches(topic_project(readme)) == ["robot navigation", "game engine"]
+
+
+def test_words_far_down_are_used_only_when_nothing_else_is_found():
+    often = "y" * 700 + " game and game and game"
+    assert topic_searches(topic_project(often)) == ["game engine"]
+    assert topic_searches(topic_project("a robot. " + often)) == ["robot navigation"]
+    assert topic_searches(topic_project("y" * 700 + " one game")) == []
+
+
+def test_topics_stop_when_there_are_enough_guesses():
+    asked = guess_needs(topic_project("a robot game"), parse_topics(TOPICS), ["one"])
+    assert asked[0].search == "one"
+    assert {n.search for n in asked[1:]} == {"robot navigation", "game engine"}
+    vague = topic_project("a robot game in your terminal")
+    assert "command line tool" not in topic_searches(vague)
+    assert topic_searches(topic_project("a robot in your terminal"))[-1] == "command line tool"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["[x]\nsearch = 'a'", "[x", "[x]\nsearch='a'\nreadme=['b']\nevidence=['c']\ncolour='d'"],
+)
+def test_broken_topics_are_reported(text):
+    with pytest.raises(RuleError):
+        parse_topics(text)

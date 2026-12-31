@@ -12,7 +12,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from repoclue.needs import GENERAL, PURPOSE, SUBJECT, TOOL, USER_NEED, Need
+from repoclue.needs import GENERAL, PURPOSE, SUBJECT, TOOL, TOPIC, USER_NEED, Need
 from repoclue.project_scan import ProjectProfile, normalise
 from repoclue.repo_report import ACTIVE, ACTIVE_DAYS, QUIET
 
@@ -41,6 +41,7 @@ WEIGHTS = {
     # How closely the need is tied to this project (see KINDS in needs.py).
     PURPOSE: 3.0,
     SUBJECT: 2.0,
+    TOPIC: 2.0,
     TOOL: 2.0,
     GENERAL: 0.0,
     # Each result already chosen for a need makes the next one for it worth this
@@ -199,7 +200,9 @@ def _choose(candidates: list[Match]) -> list[Match]:
         chosen.append(best)
         left.remove(best)
         per_need[best.need.search] += 1
-        limit = MAX_GENERAL_RESULTS if best.need.kind == GENERAL else MAX_PER_NEED
+        limit = (
+            MAX_GENERAL_RESULTS if best.need.kind == GENERAL or best.need.vague else MAX_PER_NEED
+        )
         if best.need.source == USER_NEED:
             limit = MAX_RESULTS  # they asked for exactly this
         if per_need[best.need.search] >= limit:
@@ -238,7 +241,8 @@ def rank_matches(
                 continue
             if need.source == USER_NEED and repo.get("language") == profile.main_language:
                 points += WEIGHTS["own_language"]
-            points += WEIGHTS[need.kind]  # after the bar: it changes the order, not the standard
+            kind = GENERAL if need.vague else need.kind
+            points += WEIGHTS[kind]  # after the bar: it changes the order, not the standard
             full_name = _text(repo.get("full_name"))
             key = full_name.lower()
             if key in best and best[key].score >= points:

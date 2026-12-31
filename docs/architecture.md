@@ -20,6 +20,8 @@ view can reuse it later. It needs no internet.
 **`project_scan.py`** reads one project folder privately and returns a
 `ProjectProfile`: languages, libraries, own names, README words and clear
 gaps. It opens only allowlisted files (READMEs and dependency files).
+`code_imports.py` is the one exception: without a dependency file, it keeps the
+library names on the import lines of source code.
 
 **`needs.py`** loads the readable rules in `data/needs.toml`, checks them, and
 turns a `ProjectProfile` (plus any `--need` text) into at most five `Need`s:
@@ -82,10 +84,12 @@ display.py   format_report()    clean every value, wrap under five labels
 repoclue match . [--need "terminal user interface"] [--yes]
 
 project_scan.py scan_project()   walk names/extensions; open only README and
-                                 dependency files; skip tokens, source code,
+                                 dependency files (without one, import lines
+                                 of source code); skip secrets,
                                  .git, node_modules, venvs and build folders
 needs.py       find_needs()      --need text first, then needs.toml rules
-                                 and subjects.toml, closest needs first
+                                 and subjects.toml, closest needs first;
+                                 topics.toml fills in when they find little
 display.py     format_profile()  show what was learned, on this computer only
 display.py     format_plan()     show exact search words
 choose.py      read_answer()     drop, change or add needs, then show them again
@@ -117,8 +121,9 @@ display.py     format_matches()  description, reason, stars, language, activity
 - **Git Bash on Windows** shows UTF-8, but Python cannot detect that, so
   `cli.py` switches output to UTF-8 when `MSYSTEM` is set.
 - **`match` reads only what it is allowed to.** Only allowlisted README and
-  dependency file names are ever opened; source code and secrets are known by
-  name only. The folder name, paths and contents never leave the computer.
+  dependency file names are opened; secrets are known by name only. Source
+  code is opened only when there is no dependency file, and only the library
+  names on import lines are kept. The folder name, paths and contents never leave the computer.
 - **`match` never sends a library name.** A rule may use a dependency to
   recognise a project, but its search words describe what the library is for.
   Evidence is checked on this computer, so it may name a library.

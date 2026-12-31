@@ -50,7 +50,7 @@ Run `repoclue search --help` for every option, or see [docs/usage.md](docs/usage
 The older short form, `repoclue "web scraper"`, still works.
 
 Point RepoClue at one of your own projects and it looks at the README and
-dependency files (nothing else), works out what the project might need, and
+dependency files (with no dependency file, the `import` lines of your code), works out what the project might need, and
 finds GitHub repos that could help:
 
 ```
@@ -59,7 +59,11 @@ $ repoclue match . --need "terminal user interface" --yes
 Python project · 5 libraries
 
 RepoClue would search GitHub for:
-  1. terminal user interface  You asked for this.
+  1. terminal user interface          You asked for this.
+  2. github trending (Python only)    Your project's description mentions "github repos"
+                                      near the start.
+  3. command line tool (Python only)  Your project's description mentions "terminal" near
+                                      the start.
 Only these words are sent: no file contents, file paths or project name.
 
 5 repos that could help:
@@ -69,20 +73,20 @@ Only these words are sent: no file contents, file paths or project name.
    simple Python API. Run your apps in the terminal and a web browser.
    Why: You asked for "terminal user interface".
 
-2. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
+2. bonfy/github-trending  ★ 1,405  ·  Python  ·  Active
+   Tracking the most popular Github repos, update daily(Python version)
+   Why: Your project's description mentions "github repos" near the start.
+
+3. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
    Terminal User Interface for containers.
    Why: You asked for "terminal user interface".
 
-3. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
+4. tox-dev/tox  ★ 3,993  ·  Python  ·  Active
+   Command line driven CI frontend and development task automation tool.
+   Why: Your project's description mentions "terminal" near the start.
+
+5. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
    :computer: C++ Functional Terminal User Interface. :heart:
-   Why: You asked for "terminal user interface".
-
-4. anomalyco/opentui  ★ 14,342  ·  TypeScript  ·  Active
-   OpenTUI is a library to build terminal user interfaces (TUI)
-   Why: You asked for "terminal user interface".
-
-5. ratatui/ratatui  ★ 23,745  ·  Rust  ·  Active
-   A Rust crate for cooking up terminal user interfaces (TUIs) 👨‍🍳🐀 https://ratatui.rs
    Why: You asked for "terminal user interface".
 
 More about one: repoclue inspect owner/name

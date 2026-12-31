@@ -232,3 +232,17 @@ def test_odd_github_data_does_not_crash():
 
 def test_weights_are_all_numbers():
     assert all(isinstance(v, int | float) for v in WEIGHTS.values())
+
+
+def test_a_vague_topic_gets_one_result_and_ranks_below_a_specific_one():
+    vague = Need("command line tool", None, "f", ("cli",), "cli", kind="topic", vague=True)
+    exact = Need("github trending", None, "f", ("trending",), "gh", kind="topic")
+    found = rank_matches(
+        PROFILE,
+        [
+            (vague, [repo("a/one", "A CLI", stars=500), repo("a/two", "A CLI", stars=500)]),
+            (exact, [repo("a/three", "Shows trending", stars=500)]),
+        ],
+        NOW,
+    )
+    assert [m.full_name for m in found] == ["a/three", "a/one"]

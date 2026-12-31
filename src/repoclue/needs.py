@@ -14,14 +14,18 @@ from repoclue.project_scan import SUPPORTING_LANGUAGES, ProjectProfile, normalis
 
 MAX_SEARCHES = 5  # the most searches one `match` run may send
 MAX_SUBJECT_SEARCHES = 2  # similar projects help, but leave room for tools
+# Where the words behind a guess were found. Earlier says more about the project.
+FIRST_LINES, NEAR_START, ELSEWHERE = 0, 1, 2
+ENOUGH_GUESSES = 3  # with fewer than this, technical topics fill the gap
 MAX_GENERAL_SEARCHES = 1  # linters and the like fit any project, so they get one place
 
 # How closely a rule is tied to this project. Closest first: that is the search order.
 PURPOSE = "purpose"  # what the project is for, such as health records
 SUBJECT = "subject"  # what its README is mostly about, from subjects.toml
+TOPIC = "topic"  # its technical field, from topics.toml, when little else is found
 TOOL = "tool"  # something specific its libraries lack, such as database migrations
 GENERAL = "general"  # good for almost any project, such as a linter
-KINDS = (PURPOSE, SUBJECT, TOOL, GENERAL)
+KINDS = (PURPOSE, SUBJECT, TOPIC, TOOL, GENERAL)
 USER_NEED = "--need"  # the source of a need the user typed
 
 MAIN_LANGUAGE = "main"  # in a rule, `language = "main"` means the project's own language
@@ -39,6 +43,7 @@ OPENING = 600  # characters of README that count as its opening
 # subjects instead of 22.
 STRICT_OPENING = 200
 MIN_MENTIONS = 3  # uses of a subject's words that count as "about it" anywhere else
+TOPIC_WHY = "It works in the same field, so it may do part of the job or show another way."
 SUBJECT_WHY = "It does a similar job, so you can see how someone else handled it."
 
 # Small words that say nothing about what a repo does, left out of the evidence
@@ -67,6 +72,7 @@ class Rule:
     not_mention: tuple[str, ...] = ()
     kind: str = TOOL
     why: str = ""
+    broad: bool = False  # says little about the project; only for kind TOPIC
 
 
 @dataclass(frozen=True)
@@ -82,6 +88,8 @@ class Need:
     not_mention: tuple[str, ...] = ()  # a result that mentions one of these is not shown
     kind: str = PURPOSE
     why: str = ""  # why this helps, in plain words, for someone who has not heard of it
+    vague: bool = False  # fits very many projects, such as "command line tool"
+    place: int = 0  # how early the README says it: FIRST_LINES, NEAR_START or ELSEWHERE
 
 
 class RuleError(ValueError):
@@ -171,13 +179,37 @@ def parse_subjects(text: str) -> list[Rule]:
     return rules
 
 
+def parse_topics(text: str) -> list[Rule]:
+    """Rules from the text of a topics.toml file, one per technical topic."""
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise RuleError(f"The topics file is not valid TOML: {error}") from error
+    same = {"kind": TOPIC, "language": MAIN_LANGUAGE, "fact": "{readme}", "why": TOPIC_WHY}
+    rules = []
+    for index, (name, raw) in enumerate(data.items()):
+        needed, allowed = {"search", "readme", "evidence"}, {"uses", "broad"}
+        if not isinstance(raw, dict) or needed - set(raw) or set(raw) - needed - allowed:
+            raise RuleError(
+                f"Topic {name}: needs search, readme and evidence; may have uses, broad."
+            )
+        fields = {key: value for key, value in raw.items() if key != "broad"}
+        rule = _rule_from({**fields, **same, "id": name}, index)
+        rules.append(replace(rule, broad=raw.get("broad") is True))
+    return rules
+
+
 def _data(name: str) -> str:
     return resources.files("repoclue").joinpath("data", name).read_text(encoding="utf-8")
 
 
 def load_rules() -> list[Rule]:
-    """The rules shipped with RepoClue, in data/needs.toml and data/subjects.toml."""
-    return parse_rules(_data("needs.toml")) + parse_subjects(_data("subjects.toml"))
+    """The rules shipped with RepoClue: needs.toml, subjects.toml and topics.toml."""
+    return (
+        parse_rules(_data("needs.toml"))
+        + parse_subjects(_data("subjects.toml"))
+        + parse_topics(_data("topics.toml"))
+    )
 
 
 # --- Applying the rules -------------------------------------------------------------------
@@ -243,6 +275,17 @@ def apply_rule(rule: Rule, profile: ProjectProfile) -> Need | None:
     )
 
 
+def _place(rule: Rule, profile: ProjectProfile) -> int:
+    """How early the project says one of the rule's words about itself."""
+    if any(find_mention(profile.summary, word) for word in rule.readme):
+        return FIRST_LINES
+    starts = [m.start() for w in rule.readme if (m := _pattern(w).search(profile.readme_text))]
+    if starts and min(starts) < STRICT_OPENING:
+        return FIRST_LINES
+    used = any(package in profile.dependencies for package in rule.uses)
+    return NEAR_START if used or (starts and min(starts) < OPENING) else ELSEWHERE
+
+
 def subject_strength(rule: Rule, profile: ProjectProfile, strict: bool = False) -> tuple[int, str]:
     """(how much the README is about this subject, the true fact to show).
 
@@ -275,9 +318,68 @@ def _subject_needs(
         strength, fact = subject_strength(rule, profile, strict)
         need = apply_rule(rule, profile) if strength else None
         if need is not None and not covered & set(rule.evidence):
-            ranked.append((strength, replace(need, fact=fact)))
+            ranked.append((strength, replace(need, fact=fact, place=_place(rule, profile))))
     ranked.sort(key=lambda pair: pair[0], reverse=True)
     return [need for _, need in ranked[:MAX_SUBJECT_SEARCHES]]
+
+
+def topic_strength(rule: Rule, profile: ProjectProfile, strict: bool = False) -> tuple[int, str]:
+    """(how much the project is about this topic, the true fact to show); 0 means not.
+
+    What the project says about itself counts most, then what it says often, then
+    the libraries it uses. `strict` accepts only the first.
+    """
+    for text, name in ((profile.summary, "project's description"), (profile.readme_text, "README")):
+        opening = text[: STRICT_OPENING if strict else OPENING]
+        found = [m for word in rule.readme for m in _pattern(word).finditer(opening)]
+        if found:
+            first = min(found, key=lambda m: m.start())
+            spots = len({m.start() for m in found})
+            early = 5 if first.start() < STRICT_OPENING else 0
+            return 10 + early + spots, f'Your {name} mentions "{first.group()}" near the start.'
+    if strict:
+        return 0, ""
+    used = [package for package in rule.uses if package in profile.dependencies]
+    if used:
+        return 5 + len(used), f"You use {used[0]}."
+    found = [m for word in rule.readme for m in _pattern(word).finditer(profile.readme_text)]
+    if len({m.start() for m in found}) >= MIN_MENTIONS:
+        return 1, f'Your README mentions "{found[0].group()}" often.'
+    return 0, ""
+
+
+def _topic_needs(
+    profile: ProjectProfile, rules: list[Rule], others: list[Need], strict: bool
+) -> list[Need]:
+    """Technical topics, only as many as it takes to have enough guesses."""
+    room = ENOUGH_GUESSES - len([need for need in others if need.kind != GENERAL])
+    if room <= 0:
+        return []
+    covered = {word for need in others for word in need.evidence}
+    ranked = []
+    for rule in rules:
+        strength, fact = topic_strength(rule, profile, strict)
+        if strength and not covered & set(rule.evidence):
+            need = Need(
+                search=rule.search,
+                language=_code_language(profile),
+                fact=fact,
+                evidence=rule.evidence,
+                source=rule.id,
+                kind=TOPIC,
+                why=rule.why,
+                vague=rule.broad,
+                place=_place(rule, profile),
+            )
+            ranked.append((need.place < ELSEWHERE, not rule.broad, strength, need))
+    ranked.sort(key=lambda entry: entry[:3], reverse=True)
+    chosen: list[Need] = []
+    for strong, telling, _, need in ranked:
+        # A vague guess may keep one good guess company; a weak one only beats nothing.
+        so_far = len(chosen) + len(others)
+        if strong and (telling or so_far < 2) or not so_far:
+            chosen.append(need)
+    return chosen[:room]
 
 
 def need_from_text(text: str, profile: ProjectProfile) -> Need:
@@ -309,6 +411,16 @@ def without_repeats(needs: list[Need]) -> list[Need]:
     return list(unique.values())
 
 
+def _closeness(need: Need) -> tuple[int, int, int]:
+    """Sorts needs closest to the project first.
+
+    Subjects and topics share one place in the order, and what the README says
+    earliest wins: its first line tells more than a word further down.
+    """
+    kind = SUBJECT if need.kind == TOPIC else need.kind
+    return KINDS.index(kind), need.place, KINDS.index(need.kind)
+
+
 def guess_needs(
     profile: ProjectProfile,
     rules: list[Rule],
@@ -326,10 +438,12 @@ def guess_needs(
     found = [
         need
         for rule in rules
-        if rule.kind != SUBJECT and (need := apply_rule(rule, profile)) is not None
+        if rule.kind not in (SUBJECT, TOPIC) and (need := apply_rule(rule, profile)) is not None
     ]
     found += _subject_needs(profile, subjects, found, strict)
-    found.sort(key=lambda need: KINDS.index(need.kind))
+    topics = [rule for rule in rules if rule.kind == TOPIC]
+    found += _topic_needs(profile, topics, found, strict)
+    found.sort(key=_closeness)
     general = [need for need in found if need.kind == GENERAL]
     needs += [need for need in found if need.kind != GENERAL] + general[:MAX_GENERAL_SEARCHES]
     return without_repeats(needs)

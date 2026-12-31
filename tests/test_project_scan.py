@@ -259,3 +259,50 @@ insta = "1"
 tokio = "1"
 """
     assert parse_cargo_toml(text) == ({"serde", "insta", "tokio"}, {"app"})
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("pyproject.toml", '[project]\ndescription = "Finds  Birds"\nkeywords = ["audio"]'),
+        ("pyproject.toml", '[tool.poetry]\ndescription = "Finds Birds"\nkeywords = ["audio"]'),
+        ("package.json", '{"description": "Finds Birds", "keywords": ["audio", 3]}'),
+        ("Cargo.toml", '[package]\ndescription = "Finds Birds"\nkeywords = ["audio"]'),
+    ],
+)
+def test_the_projects_own_description_is_read(tmp_path, name, text):
+    (tmp_path / name).write_text(text, encoding="utf-8")
+    assert scan_project(tmp_path).summary == "finds birds, audio"
+
+
+@pytest.mark.parametrize("text", ["{", "[]", '{"description": 5}'])
+def test_a_broken_description_is_ignored(tmp_path, text):
+    (tmp_path / "package.json").write_text(text, encoding="utf-8")
+    assert scan_project(tmp_path).summary == ""
+
+
+def test_a_single_project_one_folder_down_is_read(tmp_path):
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "README.md").write_text("A robot.", encoding="utf-8")
+    profile = scan_project(tmp_path)
+    assert profile.readme_text == "a robot."
+    assert profile.projects_inside == ()
+
+
+def test_code_is_not_opened_when_there_is_a_dependency_file(tmp_path):
+    (tmp_path / "requirements.txt").write_text("httpx", encoding="utf-8")
+    (tmp_path / "main.py").write_text("import pygame", encoding="utf-8")
+    profile = scan_project(tmp_path)
+    assert profile.dependencies == {"httpx"}
+    assert not profile.from_code
+
+
+def test_libraries_come_from_import_lines_without_a_dependency_file(tmp_path):
+    (tmp_path / "helpers.py").write_text("import os", encoding="utf-8")
+    (tmp_path / "main.py").write_text(
+        "import cv2\nimport helpers\nPASSWORD = 'secret-value'\n", encoding="utf-8"
+    )
+    profile = scan_project(tmp_path)
+    assert profile.dependencies == {"opencv-python"}
+    assert profile.from_code
+    assert "secret-value" not in repr(profile)

@@ -293,6 +293,12 @@ RESULTS_PER_SEARCH = 20  # candidates fetched per search, before filtering
 
 SHORT_HOW_TO_ANSWER = "Enter = search, -2 = drop number 2, or type what you need. ? = help"
 
+NO_GUESSES_HELP = """
+What do you need? Say it in a few words, or type q to stop. For example:
+  read scanned pdfs        something your project should do
+  discord bot              projects like yours
+  test api requests        a job you want to make easier"""
+
 HOW_TO_ANSWER = """
 Enter       search for these
 -2          drop number 2
@@ -312,7 +318,7 @@ def choose_needs(guesses: list[Need], profile: ProjectProfile, details: bool = F
             format_plan(guesses[:MAX_SEARCHES], details=details)
             print(HOW_TO_ANSWER if details else SHORT_HOW_TO_ANSWER)
         else:
-            print("\nWhat do you need? Say it in a few words, or type q to stop.")
+            print(NO_GUESSES_HELP)
         while True:
             try:
                 text = input("> ")
@@ -347,8 +353,12 @@ def run_match(args: argparse.Namespace) -> None:
         needs = guess_needs(profile, rules, args.need)
     else:
         needs = find_needs(profile, rules, args.need, strict=args.yes)
+    if profile.projects_inside:
+        names = ", ".join(clean_text(name) for name in profile.projects_inside[:6])
+        print(f"\nThis folder holds several projects: {names}.")
+        print("For better guesses, run repoclue match on one of them.")
     if not needs:
-        print("\nRepoClue found nothing it knows how to search for in this project.")
+        print("\nRepoClue could not tell what this project is about. A README helps it most.")
         if not at_keyboard:
             print('Say what you need instead, e.g. repoclue match . --need "read scanned PDFs"')
             return

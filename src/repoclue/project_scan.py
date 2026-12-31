@@ -2,9 +2,11 @@
 
 The scanner opens only files whose names are on a short allowlist: READMEs and
 dependency files. Everything else is known only by its name and extension, which
-is enough to count languages and notice gaps such as "no tests folder". Source
-code, `.env` files and secrets are never opened, whatever they are called,
-because only allowlisted names are ever read.
+is enough to count languages and notice gaps such as "no tests folder". `.env`
+files and secrets are never opened, because only allowlisted names are read.
+
+One exception: a project without any dependency file. There, code_imports.py goes
+through the source code and keeps only the library names on its import lines.
 
 Nothing here touches the internet. The result, a ProjectProfile, stays on this
 computer: `needs.py` decides what (generic) words may be searched for.
@@ -18,6 +20,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from repoclue.code_imports import libraries_in_code, may_open
 from repoclue.repo_report import plain_text
 
 # --- What may be opened ------------------------------------------------------------
@@ -159,6 +162,9 @@ class ProjectProfile:
     features: frozenset[str]  # e.g. {"tests", "ci", "readme"}
     files_seen: int
     stopped_early: bool  # True if the folder was too big to look at completely
+    from_code: bool = False  # True if the libraries came from import lines
+    projects_inside: tuple[str, ...] = ()  # subfolders that look like projects of their own
+    summary: str = ""  # its own one-line description, from a dependency file, lower case
 
     @property
     def main_language(self) -> str | None:
@@ -283,6 +289,24 @@ def parse_cargo_toml(text: str) -> tuple[set[str], set[str]]:
     return deps, {normalise(name)} if isinstance(name, str) and name else set()
 
 
+def parse_summary(file_name: str, text: str) -> str:
+    """What a dependency file says the project is: its description and keywords."""
+    try:
+        data = json.loads(text) if file_name == "package.json" else tomllib.loads(text)
+    except (ValueError, RecursionError):  # TOMLDecodeError is a ValueError
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    tool = data.get("tool") if isinstance(data.get("tool"), dict) else {}
+    parts: list[str] = []
+    for table in (data, data.get("project"), tool.get("poetry"), data.get("package")):
+        if isinstance(table, dict):
+            keywords = table.get("keywords")
+            values = [table.get("description"), *(keywords if isinstance(keywords, list) else [])]
+            parts += [v.strip() for v in values if isinstance(v, str) and v.strip()]
+    return " ".join(", ".join(parts).split()).lower()
+
+
 # --- Walking the folder --------------------------------------------------------------
 
 
@@ -301,7 +325,11 @@ def scan_project(root: Path) -> ProjectProfile:
     languages: Counter[str] = Counter()
     features: set[str] = set()
     dependency_paths: list[Path] = []
+    code_paths: list[Path] = []
+    own_modules: set[str] = set()  # the project's own files and folders, not libraries
     readme_path: Path | None = None
+    inner_readmes: list[Path] = []
+    projects_inside: list[str] = []  # only used when the top folder is not a project itself
     files_seen = 0
     stopped_early = False
 
@@ -312,6 +340,7 @@ def scan_project(root: Path) -> ProjectProfile:
         if depth >= MAX_DEPTH:
             dirs[:] = []
         lowered_dirs = {d.lower() for d in dirs}
+        own_modules |= lowered_dirs
         if lowered_dirs & TEST_DIRS:
             features.add(TESTS)
         if depth == 0 and lowered_dirs & DOCS_DIRS:
@@ -330,6 +359,9 @@ def scan_project(root: Path) -> ProjectProfile:
             language = LANGUAGES.get(os.path.splitext(lower)[1])
             if language:
                 languages[language] += 1
+                own_modules.add(os.path.splitext(lower)[0])
+            if may_open(name):
+                code_paths.append(here / name)
             if _TEST_FILE.match(lower):
                 features.add(TESTS)
             if lower in LINT_FILES:
@@ -342,6 +374,10 @@ def scan_project(root: Path) -> ProjectProfile:
                 features.add(LICENSE)
             if depth == 0 and lower in README_NAMES and readme_path is None:
                 readme_path = here / name
+            if depth == 1 and lower in README_NAMES:
+                inner_readmes.append(here / name)
+            if depth == 1 and (lower in README_NAMES or lower in DEPENDENCY_FILES):
+                projects_inside.append(here.name)
             if depth <= DEPENDENCY_DEPTH and (
                 lower in DEPENDENCY_FILES or _REQUIREMENTS.match(lower)
             ):
@@ -352,6 +388,7 @@ def scan_project(root: Path) -> ProjectProfile:
     dependencies: set[str] = set()
     own_names: set[str] = {normalise(root.name)}
     used_files: list[str] = []
+    summary = ""
     for path in dependency_paths:
         text = _read_allowed(path)
         if text is None:
@@ -367,11 +404,24 @@ def scan_project(root: Path) -> ProjectProfile:
             deps, own = parse_cargo_toml(text)
         else:
             deps, own = parse_requirements(text), set()
+        if path.parent == root and lower in ("pyproject.toml", "package.json", "cargo.toml"):
+            summary = summary or parse_summary(lower, text)
         if deps or own:
             dependencies |= deps
             own_names |= own
             if path.name not in used_files:
                 used_files.append(path.name)
+
+    from_code = False
+    if not used_files:
+        dependencies = {normalise(n) for n in libraries_in_code(code_paths, own_modules)}
+        from_code = bool(dependencies)
+
+    projects_inside = list(dict.fromkeys(projects_inside))
+    if readme_path is not None or any(path.parent == root for path in dependency_paths):
+        projects_inside = []
+    elif len(projects_inside) == 1 and inner_readmes:
+        readme_path = inner_readmes[0]  # the project sits one folder down
 
     readme_text = ""
     if readme_path is not None:
@@ -389,4 +439,7 @@ def scan_project(root: Path) -> ProjectProfile:
         features=frozenset(features),
         files_seen=min(files_seen, MAX_FILES),
         stopped_early=stopped_early,
+        from_code=from_code,
+        projects_inside=tuple(projects_inside) if len(projects_inside) > 1 else (),
+        summary=summary,
     )

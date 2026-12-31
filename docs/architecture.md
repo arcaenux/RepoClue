@@ -87,7 +87,8 @@ project_scan.py scan_project()   walk names/extensions; open only README and
 needs.py       find_needs()      --need text first, then needs.toml rules
                                  and subjects.toml, closest needs first
 display.py     format_profile()  show what was learned, on this computer only
-display.py     format_plan()     show exact search words + ask "Search GitHub now?"
+display.py     format_plan()     show exact search words
+choose.py      read_answer()     drop, change or add needs, then show them again
                                  (--yes skips the question; piped input sends nothing)
 github/        search_repositories()  at most 5 searches, 20 candidates each
 matching.py    rank_matches()    filter, score with WEIGHTS, require a true

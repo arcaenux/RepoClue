@@ -110,6 +110,20 @@ def test_at_most_two_subjects_strongest_first():
     assert subject_ids(text) == ["budgeting", "recipes"]
 
 
+def test_strict_guesses_use_only_the_first_lines():
+    later = "words " * 50 + "a church website"  # in the opening, but not the first lines
+    p = profile(readme=later)
+    assert [n.source for n in find_needs(p, SUBJECTS)] == ["churches"]
+    assert find_needs(p, SUBJECTS, strict=True) == []
+    first = profile(readme="a church website")
+    assert [n.source for n in find_needs(first, SUBJECTS, strict=True)] == ["churches"]
+
+
+def test_the_projects_own_language_is_not_evidence():
+    assert need_from_text("teach python", profile()).evidence == ("teach",)
+    assert need_from_text("python", profile()).evidence == ("python",)
+
+
 def test_a_closer_rule_replaces_a_subject():
     closer = GOOD.replace('uses = ["pypdf"]', 'readme = ["sermon"]\nkind = "purpose"')
     closer = closer.replace("{uses}", "x").replace('["ocr"]', '["church"]')

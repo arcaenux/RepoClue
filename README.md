@@ -100,7 +100,8 @@ More about any of them: repoclue inspect owner/name
 
 Without `--need`, RepoClue uses its rules (for example: a Python project
 with no tests may need a testing framework). It always shows the exact
-search words and asks before anything is sent; `--yes` skips the question.
+search words and asks before anything is sent: you can drop a wrong guess, change it or add
+your own. `--yes` skips the question.
 
 Found something? Ask what it is, who it is for, whether it is alive, whether
 you may use it and how to start:

@@ -41,6 +41,7 @@ src/repoclue/
 ├── display.py        # prints results, repo reports and match output; only displays
 ├── repo_report.py    # explains one repo: reads names, READMEs and facts
 ├── project_scan.py   # reads a project folder privately -> ProjectProfile
+├── choose.py         # reads the user's corrections to the guesses
 ├── needs.py          # loads rules, checks them, turns a project into searches
 ├── matching.py       # filters, scores and requires a true reason for each match
 ├── data/

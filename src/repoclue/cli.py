@@ -11,6 +11,7 @@ from typing import NoReturn
 
 from repoclue import __version__
 from repoclue.cache import Cache, default_cache_dir
+from repoclue.choose import SEARCH, STOP, read_answer
 from repoclue.display import (
     format_matches,
     format_plan,
@@ -29,8 +30,8 @@ from repoclue.github.errors import (
     RateLimitError,
 )
 from repoclue.matching import rank_matches
-from repoclue.needs import RuleError, find_needs, load_rules
-from repoclue.project_scan import scan_project
+from repoclue.needs import MAX_SEARCHES, Need, RuleError, find_needs, guess_needs, load_rules
+from repoclue.project_scan import ProjectProfile, scan_project
 from repoclue.repo_report import build_report, parse_repo
 from repoclue.text import clean_text
 
@@ -116,8 +117,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="find repos that could help the project in a folder",
         description=(
             "Look at a project folder on this computer, work out what it might need, "
-            "and find GitHub repos that could help. Shows the exact search words and "
-            "asks before anything is sent."
+            "and find GitHub repos that could help. Shows the exact search words, lets "
+            "you drop, change or add to them, and sends nothing until you agree."
         ),
     )
     match.add_argument(
@@ -130,7 +131,12 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="TEXT",
         help='something you need, e.g. --need "read scanned PDFs" (can be repeated)',
     )
-    match.add_argument("-y", "--yes", action="store_true", help="search without asking first")
+    match.add_argument(
+        "-y",
+        "--yes",
+        action="store_true",
+        help="search without asking first; makes fewer, safer guesses",
+    )
     match.add_argument(
         "--refresh",
         action="store_true",
@@ -280,14 +286,39 @@ def run_inspect(args: argparse.Namespace) -> None:
 RESULTS_PER_SEARCH = 20  # candidates fetched per search, before filtering
 
 
-def confirm(question: str) -> bool:
-    """Ask a yes/no question. Anything but yes, or no keyboard to answer, is no."""
-    try:
-        answer = input(question)
-    except (EOFError, KeyboardInterrupt):
-        print()
-        return False
-    return answer.strip().lower() in ("y", "yes")
+HOW_TO_ANSWER = """
+Enter       search for these
+-2          drop number 2
+2: words    change number 2
+words       add something you need (commas between several)
+q           stop"""
+
+
+def choose_needs(guesses: list[Need], profile: ProjectProfile) -> list[Need]:
+    """Show the guesses and let the user correct them. An empty list means stop.
+
+    The list is shown again after every change, so the user always sees the
+    exact words before they are sent. No keyboard to answer means stop.
+    """
+    while True:
+        if guesses:
+            format_plan(guesses[:MAX_SEARCHES])
+            print(HOW_TO_ANSWER)
+        else:
+            print("\nWhat do you need? Say it in a few words, or type q to stop.")
+        try:
+            text = input("> ")
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return []
+        answer = read_answer(text, guesses, profile)
+        if answer.action == STOP:
+            return []
+        if answer.action == SEARCH:
+            return guesses[:MAX_SEARCHES]
+        guesses = answer.needs
+        for note in answer.notes:
+            print(f"\n{clean_text(note)}")
 
 
 def run_match(args: argparse.Namespace) -> None:
@@ -300,20 +331,25 @@ def run_match(args: argparse.Namespace) -> None:
         fail(f"RepoClue's rules file has a mistake: {error}")
     profile = scan_project(folder)
     format_profile(profile)
-    needs = find_needs(profile, rules, args.need)
+    at_keyboard = sys.stdin.isatty() and not args.yes
+    if at_keyboard:
+        needs = guess_needs(profile, rules, args.need)
+    else:
+        needs = find_needs(profile, rules, args.need, strict=args.yes)
     if not needs:
-        print(
-            "\nRepoClue found nothing it knows how to search for in this project.\n"
-            'Say what you need instead, e.g. repoclue match . --need "read scanned PDFs"'
-        )
-        return
-    format_plan(needs)
-    if not args.yes:
-        if not sys.stdin.isatty():
-            fail("Nothing was sent. To search without being asked, add --yes.")
-        if not confirm("\nSearch GitHub now? [y/N] "):
+        print("\nRepoClue found nothing it knows how to search for in this project.")
+        if not at_keyboard:
+            print('Say what you need instead, e.g. repoclue match . --need "read scanned PDFs"')
+            return
+    if at_keyboard:
+        needs = choose_needs(needs, profile)
+        if not needs:
             print("Nothing was sent.")
             return
+    else:
+        format_plan(needs)
+        if not args.yes:
+            fail("Nothing was sent. To search without being asked, add --yes.")
 
     token = find_token()
     searches = []

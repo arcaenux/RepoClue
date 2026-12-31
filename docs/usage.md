@@ -146,14 +146,28 @@ folders. The project's name, paths and file contents are never sent.
 
 **What it sends.** At most five GitHub searches, made only from generic
 words. RepoClue shows the exact words and why, and asks before sending
-anything. `--yes` skips the question; without `--yes`, a pipe or no keyboard
+anything (see below). `--yes` skips the question; without `--yes`, a pipe or no keyboard
 answers means nothing is sent.
 
 | Option | What it does |
 |---|---|
 | `--need "TEXT"` | Search for something you need, e.g. `--need "read scanned PDFs"`. Can be repeated; these are searched first. |
-| `-y`, `--yes` | Search without asking first. |
+| `-y`, `--yes` | Search without asking first. Makes fewer, safer guesses, because nobody checks them. |
 | `--refresh` | Ask GitHub again instead of using saved answers. |
+
+**Correcting its guesses.** RepoClue sees words, not meaning, so some guesses
+are wrong. Under the list, type:
+
+| You type | What happens |
+|---|---|
+| Enter | Search for these |
+| `-2` | Drop number 2; the next best guess, if there is one, takes its place |
+| `2: play music offline` | Change number 2 |
+| `play music offline` | Add something you need (use commas between several) |
+| `q` | Stop; nothing is sent |
+
+After every change the list is shown again, so you always see the exact words
+before they are sent.
 
 **Rules.** Built-in rules live in `src/repoclue/data/needs.toml` and are
 checked against the project's languages, libraries, README words and missing

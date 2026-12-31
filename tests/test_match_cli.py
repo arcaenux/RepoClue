@@ -125,7 +125,7 @@ def test_corrections_are_shown_again_before_they_are_sent(capsys, tmp_path, monk
     code, out, _ = run(capsys, "match", str(scanned_project(tmp_path)))
     assert code == 0
     sent = [call.request.url.params["q"] for call in route.calls]
-    assert sent == ["read receipts language:Python"]
+    assert sent == ["read receipts"]  # in every language
     assert 'You asked for "read receipts".' in out
 
 

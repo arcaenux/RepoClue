@@ -35,6 +35,9 @@ WEIGHTS = {
     "stars_cap": 4.0,
     # It has a licence, so the project could actually use it.
     "has_license": 1.0,
+    # Only for needs the user typed, which are searched in every language: a repo in
+    # the project's own language may also be usable inside it.
+    "own_language": 2.0,
     # How closely the need is tied to this project (see KINDS in needs.py).
     PURPOSE: 3.0,
     SUBJECT: 2.0,
@@ -169,7 +172,10 @@ def _for_other_platform(repo: dict, profile: ProjectProfile) -> bool:
 
 
 def _choose(candidates: list[Match]) -> list[Match]:
-    """Pick a varied set: after each pick, more of the same need is worth less."""
+    """Pick a varied set: after each pick, more of the same need is worth less.
+
+    The best result for each need the user typed comes before everything else.
+    """
     chosen: list[Match] = []
     left = list(candidates)
     per_need: Counter[str] = Counter()
@@ -178,7 +184,8 @@ def _choose(candidates: list[Match]) -> list[Match]:
         return match.score * WEIGHTS["repeat_share"] ** per_need[match.need.search]
 
     while left and len(chosen) < MAX_RESULTS:
-        best = max(left, key=worth)
+        asked = [m for m in left if m.need.source == USER_NEED and not per_need[m.need.search]]
+        best = max(asked or left, key=worth)
         chosen.append(best)
         left.remove(best)
         per_need[best.need.search] += 1
@@ -219,6 +226,8 @@ def rank_matches(
             points = score(found, in_topics, rank, len(repos), repo, activity)
             if points < MIN_SCORE:
                 continue
+            if need.source == USER_NEED and repo.get("language") == profile.main_language:
+                points += WEIGHTS["own_language"]
             points += WEIGHTS[need.kind]  # after the bar: it changes the order, not the standard
             full_name = _text(repo.get("full_name"))
             key = full_name.lower()

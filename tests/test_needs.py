@@ -279,22 +279,17 @@ def test_user_need_comes_first_and_total_is_capped():
     assert all(n.source == "--need" for n in needs)
 
 
-def test_user_need_evidence_and_language():
+def test_user_need_evidence_in_every_language():
     need = need_from_text("  read   scanned PDFs ", profile())
     assert need.search == "read scanned PDFs"
     assert need.evidence == ("scanned", "pdf")
-    assert need.language == "Python"
-    assert need.fact == 'You asked for "read scanned PDFs".'
-
-
-def test_user_need_has_no_language_for_a_web_page_project():
-    need = need_from_text("dark mode", profile(languages=(("HTML", 4), ("CSS", 2))))
     assert need.language is None
+    assert need.fact == 'You asked for "read scanned PDFs".'
 
 
 def test_same_search_is_not_sent_twice():
     needs = find_needs(profile(features=()), RULES, ["testing framework"])
-    assert [n.search for n in needs].count("testing framework") == 2  # different language
+    assert [n.search for n in needs].count("testing framework") == 1
     needs = find_needs(profile(languages=(("HTML", 1),), features=()), RULES, ["x y z"])
     assert len(needs) == 1
 

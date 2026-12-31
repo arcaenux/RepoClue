@@ -151,7 +151,7 @@ answers means nothing is sent.
 
 | Option | What it does |
 |---|---|
-| `--need "TEXT"` | Search for something you need, e.g. `--need "read scanned PDFs"`. Can be repeated; these are searched first. |
+| `--need "TEXT"` | Search for something you need, e.g. `--need "read scanned PDFs"`. Can be repeated; searched first, in every language, and the best result for each comes first. |
 | `-y`, `--yes` | Search without asking first. Makes fewer, safer guesses, because nobody checks them. |
 | `--refresh` | Ask GitHub again instead of using saved answers. |
 
@@ -196,18 +196,18 @@ says so instead of padding the list.
 $ repoclue match . --need "terminal user interface" --yes
 
 Your project (read on this computer; none of this is sent):
-  Languages:  Python (28 files)
+  Languages:  Python (30 files)
   Libraries:  5 found in pyproject.toml
   Has:        tests, automatic checks (CI), a linter, a docs folder, a licence, a README
 
 RepoClue would search GitHub for:
-  1. "terminal user interface"  (only Python repos)
+  1. "terminal user interface"
      because: You asked for "terminal user interface".
 Only these words are sent: no file contents, file paths or project name.
 
 5 repos that could help:
 
-1. Textualize/textual  ★ 37,961  ·  Python  ·  Active
+1. Textualize/textual  ★ 37,983  ·  Python  ·  Active
    You asked for "terminal user interface". This repo: "The lean application framework for
    Python. Build sophisticated user interfaces with a simple Python API. Run your apps in
    the terminal and a web…"
@@ -218,21 +218,20 @@ Only these words are sent: no file contents, file paths or project name.
    containers."
    https://github.com/TomasTomecek/sen
 
-3. whyisdifficult/jiratui  ★ 1,738  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "A Textual User Interface for
-   interacting with Atlassian Jira from your shell"
-   https://github.com/whyisdifficult/jiratui
+3. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
+   You asked for "terminal user interface". This repo: ":computer: C++ Functional Terminal
+   User Interface. :heart:"
+   https://github.com/ArthurSonzogni/FTXUI
 
-4. npcole/npyscreen  ★ 501  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "User interfaces for the terminal
-   without all that mucking about in hyperspace."
-   https://github.com/npcole/npyscreen
+4. anomalyco/opentui  ★ 14,342  ·  TypeScript  ·  Active
+   You asked for "terminal user interface". This repo: "OpenTUI is a library to build
+   terminal user interfaces (TUI)"
+   https://github.com/anomalyco/opentui
 
-5. xavierog/moulti  ★ 166  ·  Python  ·  Active
-   You asked for "terminal user interface". This repo: "Moulti is a CLI-driven Terminal
-   User Interface (TUI) displaying arbitrary outputs inside visual, collapsible blocks
-   called steps."
-   https://github.com/xavierog/moulti
+5. ratatui/ratatui  ★ 23,745  ·  Rust  ·  Active
+   You asked for "terminal user interface". This repo: "A Rust crate for cooking up terminal
+   user interfaces (TUIs) 👨‍🍳🐀 https://ratatui.rs"
+   https://github.com/ratatui/ratatui
 
 More about any of them: repoclue inspect owner/name
 ```

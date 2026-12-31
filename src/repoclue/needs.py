@@ -281,17 +281,20 @@ def _subject_needs(
 
 
 def need_from_text(text: str, profile: ProjectProfile) -> Need:
-    """A need the user typed with --need, searched for as typed."""
+    """A need the user typed, searched for as typed and in every language.
+
+    What helps may be a tool to run, and then its language does not matter.
+    """
     words = re.findall(r"[a-z0-9+#]+", text.lower())
     language = _code_language(profile)
-    # The language is already a filter, so naming it says nothing about a repo.
+    # Naming the project's language says too little about a repo to be a reason.
     skip = _STOP_WORDS | {(language or "").lower()}
     evidence = tuple(dict.fromkeys(w for w in words if len(w) >= 3 and w not in skip))
     # "pdfs" should find "PDF": also accept each word without a final "s".
     evidence = tuple(w[:-1] if len(w) > 3 and w.endswith("s") else w for w in evidence)
     return Need(
         search=" ".join(text.split()),
-        language=language,
+        language=None,
         fact=f'You asked for "{" ".join(text.split())}".',
         evidence=evidence or tuple(words),
         source=USER_NEED,

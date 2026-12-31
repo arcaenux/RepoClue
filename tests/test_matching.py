@@ -135,6 +135,30 @@ def test_only_a_typed_need_can_fill_all_places():
     assert len(rank_matches(PROFILE, [(OCR, repos)], NOW)) == MAX_PER_NEED
 
 
+def test_what_the_user_asked_for_comes_first():
+    asked = [Need(w, None, f'You asked for "{w}".', (w,), USER_NEED) for w in ("scan", "fax")]
+    small = [[repo(f"a/{n.search}{i}", f"A {n.search} tool", stars=5) for i in "12"] for n in asked]
+    famous = [repo("big/ocr", "OCR with Tesseract", topics=["ocr"], stars=90_000)]
+    searches = [(OCR, famous), *zip(asked, small, strict=True)]
+    names = [m.full_name for m in rank_matches(PROFILE, searches, NOW)]
+    # One result for each thing asked for, then the rest on their merits.
+    assert {n[:-1] for n in names[:2]} == {"a/scan", "a/fax"}
+    assert names[2] == "big/ocr"
+
+
+def test_a_typed_need_still_has_to_clear_the_bar():
+    typed = Need("ocr", None, "f", ("ocr",), USER_NEED)
+    assert rank_matches(PROFILE, [(typed, [repo("a/pdf", "PDF toolkit", stars=90_000)])], NOW) == []
+
+
+def test_typed_needs_prefer_the_projects_language():
+    typed = Need("ocr", None, "f", ("ocr",), USER_NEED)
+    repos = [repo("a/rust", "OCR tool", language="Rust"), repo("a/python", "OCR tool")]
+    assert rank_matches(PROFILE, [(typed, repos)], NOW)[0].full_name == "a/python"
+    repos[0]["stargazers_count"] = 90_000  # but a much better known one still wins
+    assert rank_matches(PROFILE, [(typed, repos)], NOW)[0].full_name == "a/rust"
+
+
 def test_general_advice_gets_one_place():
     lint = Need("linter", None, "No linter.", ("linter",), "python-lint", kind=GENERAL)
     repos = [repo(f"a/lint{j}", "A linter", stars=50_000) for j in range(4)]

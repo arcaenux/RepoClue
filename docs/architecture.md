@@ -164,7 +164,7 @@ repo_report.py build_report()  README -> what, who for, how to start
   most; stars, activity, licence and GitHub's rank only break ties.
 - **`match` picks a varied set.** Each result chosen for a need makes the next
   one for that need worth less, and general advice (a linter, tests, CI) gets one
-  place, because what fits every project says little about this one.
+  place at the end of the list, because what fits every project says little about this one.
 
 ## Dependencies
 

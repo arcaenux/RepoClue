@@ -246,3 +246,24 @@ def test_a_vague_topic_gets_one_result_and_ranks_below_a_specific_one():
         NOW,
     )
     assert [m.full_name for m in found] == ["a/three", "a/one"]
+
+
+def test_general_advice_is_listed_after_what_fits_this_project():
+    lint = replace(OCR, search="linter", kind=GENERAL, evidence=("linter",), source="lint")
+    searches = [
+        (lint, [repo("a/linter", "A linter", topics=["linter"], stars=90_000)]),
+        (OCR, [repo(f"a/ocr{n}", "An OCR tool") for n in range(2)]),
+    ]
+    names = [m.full_name for m in rank_matches(PROFILE, searches, NOW)]
+    assert names == ["a/ocr0", "a/ocr1", "a/linter"]
+
+
+def test_what_the_user_asked_for_is_never_treated_as_general():
+    asked = replace(OCR, search="linter", kind=GENERAL, evidence=("linter",), source=USER_NEED)
+    searches = [(OCR, [repo("a/ocr", "An OCR tool")]), (asked, [repo("a/linter", "A linter")])]
+    assert rank_matches(PROFILE, searches, NOW)[0].full_name == "a/linter"
+
+
+def test_a_codeigniter_repo_is_not_offered_to_a_project_without_it():
+    found = [repo("a/b", "OCR for CodeIgniter 3"), repo("a/c", "OCR for everyone")]
+    assert [m.full_name for m in rank_matches(PROFILE, [(OCR, found)], NOW)] == ["a/c"]

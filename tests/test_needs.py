@@ -437,3 +437,12 @@ def test_topics_stop_when_there_are_enough_guesses():
 def test_broken_topics_are_reported(text):
     with pytest.raises(RuleError):
         parse_topics(text)
+
+
+def test_a_web_frameworks_router_is_not_about_networks():
+    """Next.js calls its page system the "App Router"."""
+    rules = [rule for rule in load_rules() if rule.search == "network tools"]
+    site = topic_project("a shop website built with next.js 16 (app router)")
+    home = topic_project("finds weak spots in your home router")
+    assert guess_needs(site, rules) == []
+    assert [need.search for need in guess_needs(home, rules)] == ["network tools"]

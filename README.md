@@ -8,23 +8,9 @@ a glance, right from your terminal.
 > them before anything is sent and can drop, change or add your own. Please
 > [tell us](https://github.com/arcaenux/RepoClue/issues) what it got wrong.
 
-```
-$ repoclue search "static site generator" --language go --limit 3
+![RepoClue looks at its own project, shows the words it would search for, then lists five repos with a reason for each](docs/images/match.gif)
 
-Found 533 matching repositories. Showing 3.
-
-sansolovyov/gostatic  ★ 443  ·  Go
-Fast static site generator
-https://github.com/sansolovyov/gostatic
-
-go-xiaohei/pugo  ★ 319  ·  Go
-a static site generator & deployer
-https://github.com/go-xiaohei/pugo
-
-brandur/sorg  ★ 529  ·  Go
-A Go-based static site generator that compiles brandur.org.
-https://github.com/brandur/sorg
-```
+*A real run on RepoClue's own code: `repoclue match . --ui`.*
 
 ## Why
 
@@ -50,6 +36,24 @@ repoclue search "static site generator" --language go
 repoclue search "pdf parser" --language python --min-stars 500
 ```
 
+```
+$ repoclue search "static site generator" --language go --limit 3
+
+Found 533 matching repositories. Showing 3.
+
+sansolovyov/gostatic  ★ 443  ·  Go
+Fast static site generator
+https://github.com/sansolovyov/gostatic
+
+go-xiaohei/pugo  ★ 319  ·  Go
+a static site generator & deployer
+https://github.com/go-xiaohei/pugo
+
+brandur/sorg  ★ 529  ·  Go
+A Go-based static site generator that compiles brandur.org.
+https://github.com/brandur/sorg
+```
+
 Run `repoclue search --help` for every option, or see [docs/usage.md](docs/usage.md).
 The older short form, `repoclue "web scraper"`, still works.
 
@@ -60,43 +64,42 @@ finds GitHub repos that could help:
 ```
 $ repoclue match . --need "terminal user interface" --yes
 
-Python project · 5 libraries
+Python project · 7 libraries
 
 RepoClue would search GitHub for:
   1. terminal user interface          You asked for this.
-  2. github trending (Python only)    Your project's description mentions "github repos"
-                                      near the start.
-  3. command line tool (Python only)  Your project's description mentions "terminal" near
-                                      the start.
+  2. github trending (Python only)    Your project's description mentions
+                                      "github repos" near the start.
+  3. command line tool (Python only)  Your project's description mentions
+                                      "terminal" near the start.
 Only these words are sent: no file contents, file paths or project name.
 
 5 repos that could help:
 
-1. Textualize/textual  ★ 37,983  ·  Python  ·  Active
-   The lean application framework for Python. Build sophisticated user interfaces with a
-   simple Python API. Run your apps in the terminal and a web browser.
-   Why: You asked for "terminal user interface".
-   https://github.com/Textualize/textual
-
-2. bonfy/github-trending  ★ 1,405  ·  Python  ·  Active
-   Tracking the most popular Github repos, update daily(Python version)
-   Why: Your project's description mentions "github repos" near the start.
-   https://github.com/bonfy/github-trending
-
-3. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
+1. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
    Terminal User Interface for containers.
    Why: You asked for "terminal user interface".
    https://github.com/TomasTomecek/sen
 
-4. tox-dev/tox  ★ 3,993  ·  Python  ·  Active
-   Command line driven CI frontend and development task automation tool.
-   Why: Your project's description mentions "terminal" near the start.
-   https://github.com/tox-dev/tox
+2. bonfy/github-trending  ★ 1,406  ·  Python  ·  Active
+   Tracking the most popular Github repos, update daily(Python version)
+   Why: Your project's description mentions "github repos" near the start.
+   https://github.com/bonfy/github-trending
 
-5. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
+3. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
    :computer: C++ Functional Terminal User Interface. :heart:
    Why: You asked for "terminal user interface".
    https://github.com/ArthurSonzogni/FTXUI
+
+4. anomalyco/opentui  ★ 14,349  ·  TypeScript  ·  Active
+   OpenTUI is a library to build terminal user interfaces (TUI)
+   Why: You asked for "terminal user interface".
+   https://github.com/anomalyco/opentui
+
+5. tox-dev/tox  ★ 3,993  ·  Python  ·  Active
+   Command line driven CI frontend and development task automation tool.
+   Why: Your project's description mentions "terminal" near the start.
+   https://github.com/tox-dev/tox
 
 More about one: repoclue inspect owner/name
 Full reasons: add --details

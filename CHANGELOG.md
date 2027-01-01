@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `match` shows each repo's link again without `--details`, so you can open it.
+
 ## [0.2.0b1] - 2027-01-01
 
 A beta. `match` is new and its guesses are often wrong: in our last check on 89

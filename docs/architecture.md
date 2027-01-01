@@ -97,8 +97,8 @@ choose.py      read_answer()     drop, change or add needs, then show them again
 github/        search_repositories()  at most 5 searches, 20 candidates each
 matching.py    rank_matches()    filter, score with WEIGHTS, require a true
                                  two-part reason, cap at 5 results
-display.py     format_matches()  description, reason, stars, language, activity
-                                 (--details adds links and fuller reasons)
+display.py     format_matches()  description, reason, link, stars, language,
+                                 activity (--details adds fuller reasons)
 ```
 
 ## Decisions

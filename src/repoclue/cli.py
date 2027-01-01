@@ -141,7 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
     match.add_argument(
         "--details",
         action="store_true",
-        help="show more: what was read, full reasons, why each repo matters, and links",
+        help="show more: what was read, full reasons and why each repo matters",
     )
     match.add_argument(
         "--refresh",

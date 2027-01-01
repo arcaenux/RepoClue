@@ -159,7 +159,7 @@ answers means nothing is sent.
 |---|---|
 | `--need "TEXT"` | Search for something you need, e.g. `--need "read scanned PDFs"`. Can be repeated; searched first, in every language, and the best result for each comes first. |
 | `-y`, `--yes` | Search without asking first. Makes fewer, safer guesses, because nobody checks them. |
-| `--details` | Show more: everything that was read, full reasons, why each repo matters, and links. |
+| `--details` | Show more: everything that was read, full reasons and why each repo matters. |
 | `--refresh` | Ask GitHub again instead of using saved answers. |
 
 **Correcting its guesses.** RepoClue sees words, not meaning, so some guesses
@@ -226,25 +226,30 @@ Only these words are sent: no file contents, file paths or project name.
    The lean application framework for Python. Build sophisticated user interfaces with a
    simple Python API. Run your apps in the terminal and a web browser.
    Why: You asked for "terminal user interface".
+   https://github.com/Textualize/textual
 
 2. bonfy/github-trending  ★ 1,405  ·  Python  ·  Active
    Tracking the most popular Github repos, update daily(Python version)
    Why: Your project's description mentions "github repos" near the start.
+   https://github.com/bonfy/github-trending
 
 3. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
    Terminal User Interface for containers.
    Why: You asked for "terminal user interface".
+   https://github.com/TomasTomecek/sen
 
 4. tox-dev/tox  ★ 3,993  ·  Python  ·  Active
    Command line driven CI frontend and development task automation tool.
    Why: Your project's description mentions "terminal" near the start.
+   https://github.com/tox-dev/tox
 
 5. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
    :computer: C++ Functional Terminal User Interface. :heart:
    Why: You asked for "terminal user interface".
+   https://github.com/ArthurSonzogni/FTXUI
 
 More about one: repoclue inspect owner/name
-Links and full reasons: add --details
+Full reasons: add --details
 ```
 
 ## Saved answers (cache)

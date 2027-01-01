@@ -253,7 +253,7 @@ def test_reason_has_both_halves(capsys, tmp_path):
     joined = " ".join(out.split())
     assert 'You use pypdf and your README mentions "scanned".' in joined
     assert "OCRmyPDF adds an OCR text layer to scanned PDF files" in joined
-    assert "https://github.com/ocrmypdf/ocrmypdf" not in out
+    assert "https://github.com/ocrmypdf/ocrmypdf" in out
 
 
 @respx.mock

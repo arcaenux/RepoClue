@@ -88,7 +88,8 @@ def licence_in_short(report: RepoReport) -> str:
 async def in_background(work: Callable[[], Any]) -> Any:
     """Run `work` on another thread and wait for it without freezing the screen.
 
-    The thread is a daemon: quitting never waits for a slow connection.
+    The thread is a daemon: quitting never waits for a slow connection. Callers that
+    touch the screen afterwards must check `is_running`, as the app may be closing.
     """
     loop = asyncio.get_running_loop()
     future = loop.create_future()
@@ -239,6 +240,7 @@ class Browser(App[None]):
         self.preview_problem: dict[str, str] = {}
         self.limit_error: RateLimitError | None = None
         self._drawn_row: int | None = None
+        self._explained: Item | None = None  # the repo the preview is showing
 
         for name, colours in themes.PALETTES.items():
             self.register_theme(
@@ -443,17 +445,19 @@ class Browser(App[None]):
 
     def on_option_list_option_highlighted(self, event: OptionList.OptionHighlighted) -> None:
         now = self.query_one(RepoList).highlighted
-        if now is None or now >= len(self.shown) or now == self._drawn_row:
+        if now is None or now >= len(self.shown):
             return  # an old message, from before the list changed
-        changed = {now} if self._drawn_row is None else {now, self._drawn_row}
-        self.draw_rows(only=changed)
-        self.choose()
+        if now != self._drawn_row:
+            self.draw_rows(only={now} if self._drawn_row is None else {now, self._drawn_row})
+        # Checked apart from the row: a redraw may already have drawn it.
+        if self.shown[now] is not self._explained:
+            self.choose()
 
     # --- The preview --------------------------------------------------------------
 
     def choose(self) -> None:
         """Show what is known about the chosen repo now; fetch its README after a pause."""
-        item = self.chosen()
+        item = self._explained = self.chosen()
         self.query_one(Preview).scroll_home(animate=False)
         self.draw_preview()
         if item is None:
@@ -563,7 +567,7 @@ class Browser(App[None]):
             self.preview_problem[name] = self.explain(error).partition("\n")[0]
         else:
             self.reports[name] = build_report(item.repo, readme, None)
-        if self.chosen() is item:
+        if self.is_running and self.chosen() is item:
             self.draw_preview()
 
     def check_limit(self) -> None:
@@ -609,6 +613,8 @@ class Browser(App[None]):
                 )
             )
         except Exception as error:
+            if not self.is_running:
+                return
             self.busy = False
             message = self.explain(error)
             if self.items:  # keep what is there
@@ -616,6 +622,8 @@ class Browser(App[None]):
             else:
                 self.problem = message
             self.draw()
+            return
+        if not self.is_running:
             return
         self.busy = False
         self.page = page
@@ -771,7 +779,7 @@ class Browser(App[None]):
             opened = await in_background(lambda: webbrowser.open(link))
         except (webbrowser.Error, OSError):
             opened = False
-        if not opened:
+        if not opened and self.is_running:
             self.say(f"No browser opened. The link is {link}")
 
     @work(exclusive=True, group="copy")
@@ -784,7 +792,10 @@ class Browser(App[None]):
         except ValueError as error:
             self.say(self.explain(error))
             return
-        if await in_background(lambda: clipboard.copy(command)):
+        copied = await in_background(lambda: clipboard.copy(command))
+        if not self.is_running:
+            return
+        if copied:
             self.say(f"Copied: {command}")
         else:
             # Ask the terminal to do it. Not every terminal can, and none says if it did.

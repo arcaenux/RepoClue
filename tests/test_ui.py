@@ -1,6 +1,8 @@
 """The full-screen view, driven by key presses on a pretend screen. No internet."""
 
+import asyncio
 import threading
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -63,7 +65,10 @@ def quick(monkeypatch):
 
 async def until(pilot, condition):
     """Wait for something that happens on another thread."""
-    for _ in range(200):
+    # By the clock, not by counting pauses: where the clock is coarse (Windows before
+    # Python 3.13) a short pause inside a busy app can end at once.
+    give_up = time.perf_counter() + 10
+    while time.perf_counter() < give_up:
         await pilot.pause(0.01)
         if condition():
             return
@@ -138,6 +143,36 @@ async def test_keys_still_work_while_a_search_is_waiting():
         assert app.theme != before
         client.wait_for.set()
         await until(pilot, lambda: app.shown)
+
+
+@pytest.mark.parametrize("held", ["search", "readme"])
+async def test_an_answer_that_lands_while_closing_is_ignored(held):
+    gate = threading.Event()
+
+    class Closing(Browser):
+        async def _close_all(self):
+            await super()._close_all()
+            gate.set()  # the widgets are gone, and only now does GitHub answer
+            await asyncio.sleep(0.1)
+
+    client = FakeClient([[repo("a")]])
+    if held == "search":
+        client.wait_for = gate
+    else:
+        client.get_readme = lambda *_: client.readmes.append("asked") or gate.wait(5) and "x"
+    async with Closing(client, query="x").run_test() as pilot:
+        await until(pilot, lambda: client.searches if held == "search" else client.readmes)
+    # Leaving the block raises if anything went wrong while closing.
+
+
+async def test_a_redraw_in_the_middle_of_a_move_does_not_lose_the_preview():
+    client = FakeClient([[repo("a"), repo("b")]])
+    app = Browser(client, query="x")
+    async with app.run_test() as pilot:
+        await until(pilot, lambda: "owner/a" in app.reports)
+        app.query_one(RepoList).highlighted = 1
+        app.draw()  # before the list has told the app that the choice changed
+        await until(pilot, lambda: "owner/b" in app.reports)
 
 
 async def test_a_new_search_replaces_a_slow_old_one():

@@ -131,7 +131,7 @@ How to start   Its README shows no install command.
 ## Match
 
 ```
-repoclue match [FOLDER] [--need TEXT]... [-y|--yes] [--details] [--refresh]
+repoclue match [FOLDER] [--need TEXT]... [--plain|--ui] [-y|--yes] [--details] [--refresh]
 ```
 
 Looks at one project folder on this computer, works out what it might need,
@@ -159,6 +159,8 @@ answers means nothing is sent.
 |---|---|
 | `--need "TEXT"` | Search for something you need, e.g. `--need "read scanned PDFs"`. Can be repeated; searched first, in every language, and the best result for each comes first. |
 | `-y`, `--yes` | Search without asking first. Makes fewer, safer guesses, because nobody checks them. |
+| `--plain` | Print the results as text instead of opening the full screen. |
+| `--ui` | Always use the full screen. Only needed with `--yes` or `--details`, which print text. |
 | `--details` | Show more: everything that was read, full reasons and why each repo matters. |
 | `--refresh` | Ask GitHub again instead of using saved answers. |
 
@@ -251,17 +253,20 @@ More about one: repoclue inspect owner/name
 Full reasons: add --details
 ```
 
-## Full screen: `browse` and `match --ui`
+## Full screen: `repoclue`, `browse` and `match`
 
 ```bash
 repoclue browse "web scraper"
 repoclue browse "web scraper" --language go --min-stars 100
-repoclue browse                # type the words on the screen
-repoclue match . --ui          # your project's suggestions on the same screen
+repoclue                       # type the words on the screen
+repoclue match .               # your project's suggestions on the same screen
 ```
 
 `browse` takes `--language`, `--min-stars` and `--refresh`, like `search`.
-`match --ui` asks its usual question first, and sends nothing until you agree.
+`match` asks its usual question first, and sends nothing until you agree.
+
+In a script, a pipe or a redirect there is no screen to draw on, so `match` prints
+text and `repoclue` on its own prints short help.
 
 | Key | What it does |
 |---|---|

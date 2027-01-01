@@ -35,7 +35,7 @@ of two halves: a project fact and a repo fact. It needs no internet.
 **`display.py`** owns presentation. It turns GitHub's answer into readable
 lines and picks plain symbols on terminals that cannot show `★`.
 
-**`ui.py`** is the full-screen view, used by `browse` and `match --ui`. It is a
+**`ui.py`** is the full-screen view, used by `browse` and `match`. It is a
 Textual app that reuses `RepoReport` for its preview. It is imported only when it
 is needed, because Textual is slow to load. **`themes.py`** holds its colours and
 remembers the chosen set; **`clipboard.py`** copies the clone command.

@@ -419,3 +419,27 @@ NOW_2027 = datetime(2027, 1, 1, tzinfo=UTC)
 def test_many_stars_without_forks_on_a_new_repo_is_doubtful(changes, doubtful):
     repo = {"created_at": "2026-12-27T10:00:00Z", "stargazers_count": 150, "forks_count": 0}
     assert has_doubtful_stars({**repo, **changes}, NOW_2027) is doubtful
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "A simple library for terminal based user interfaces!",
+        "A kit for user-friendly tools.",
+        "Check our Contributing Guide and issues for beginners!",
+        "For most users, including everything at once is the simplest way to start.",
+    ],
+)
+def test_audience_ignores_sentences_that_name_no_group(sentence):
+    assert readme_audience(f"# X\n\n{sentence}\n") is None
+
+
+def test_audience_still_finds_a_user():
+    assert readme_audience("# X\n\nA shell for the power user.\n") == "A shell for the power user."
+
+
+def test_summary_skips_a_sentence_already_in_the_description():
+    description = "X is a library to build terminal user interfaces (TUI)"
+    repeated = "X is a library to build terminal user interfaces."
+    new = "It also draws charts and menus that react to the mouse."
+    assert readme_summary(f"# X\n\n{repeated}\n\n{new}\n", skip=description) == new

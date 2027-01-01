@@ -351,7 +351,9 @@ _REPEAT_MARGIN = 25
 
 def _repeats(paragraph: str, description: str) -> bool:
     short, long = _simplify(description), _simplify(paragraph)
-    return bool(short) and short in long and len(long) - len(short) < _REPEAT_MARGIN
+    if not short or not long:
+        return False
+    return long in short or (short in long and len(long) - len(short) < _REPEAT_MARGIN)
 
 
 def readme_summary(readme: str, skip: str = "") -> str | None:
@@ -379,7 +381,9 @@ _PEOPLE = (
     r"writers?|authors?|teams?|companies|businesses|startups?|enterprises?|"
     r"organi[sz]ations?|hobbyists?|makers?|artists?|musicians?|gamers?|players?|"
     r"admins?|administrators?|sysadmins?|maintainers?|contributors?|creators?|"
-    r"people|anyone|everyone|users?"
+    r"people|anyone|everyone|users|"
+    # "the power user", but not "user interfaces" or "user-friendly tools".
+    r"user(?=\s*(?:[.,;:!?)]|$|who\b|of\b|in\b))"
 )
 _AUDIENCE_PATTERNS = [
     re.compile(rf"\bfor\s+(?:[\w+#.-]+\s+){{0,3}}?(?:{_PEOPLE})\b", re.IGNORECASE),
@@ -390,6 +394,12 @@ _AUDIENCE_PATTERNS = [
     re.compile(rf"\b(?:{_PEOPLE})\s+who\s+(?:want|need|are|have|use)\b", re.IGNORECASE),
     re.compile(r"\b(?:aimed|targeted)\s+at\b", re.IGNORECASE),
 ]
+# Sentences that speak to people already using or building the project.
+_NOT_AUDIENCE = re.compile(
+    r"\bcontributing\b|\bgood first issues?\b|\bissues for\b"
+    r"|\bfor\s+(?:most|all|some|other|our|existing)\s+users\b",
+    re.IGNORECASE,
+)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 # How many paragraphs from the top to look through: who it is for is said early.
@@ -419,6 +429,8 @@ def readme_audience(readme: str) -> str | None:
     """A README sentence that says who the project is for, or None."""
     for paragraph in prose_paragraphs(readme)[:_AUDIENCE_SEARCH_DEPTH]:
         for sentence in _SENTENCE_END.split(paragraph):
+            if _NOT_AUDIENCE.search(sentence):
+                continue
             if any(pattern.search(sentence) for pattern in _AUDIENCE_PATTERNS):
                 return sentence.strip()
     return None

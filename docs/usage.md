@@ -282,6 +282,9 @@ you choose are remembered in `settings.json` in your system's settings folder.
 Each preview needs one request for the README, made only when you rest on a repo.
 Without a token GitHub allows 60 of those an hour.
 
+The first start after installing can take up to half a minute on Windows, with
+nothing on the screen yet. After that it takes a few seconds.
+
 The screen needs a real terminal. In Git Bash on Windows, use Windows Terminal or
 put `winpty` before the command.
 

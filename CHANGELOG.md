@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0b2] - 2027-01-01
+
+A second beta, with a full-screen view. `match` still guesses wrong often: when we
+judged it on ten of our own projects, five clearly got at least two useful repos in
+the top three.
+
 ### Added
 
 - `repoclue browse [TOPIC]`: search full screen, with a preview of each repo saying
@@ -29,7 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repos made for CodeIgniter, CakePHP, Yii, WooCommerce, PrestaShop or Shopify to
   projects that do not use them.
 - "What is it" no longer repeats a README sentence the description already says.
-
 - `match` shows each repo's link again without `--details`, so you can open it.
 
 ## [0.2.0b1] - 2027-01-01
@@ -90,6 +95,7 @@ guess first and can drop or change it before anything is sent.
 - Print each repository's full name, star count, description, and URL.
 - Show a clear message and exit with code 1 for empty queries, GitHub API errors, rate limits, and network failures.
 
-[Unreleased]: https://github.com/arcaenux/RepoClue/compare/v0.2.0b1...HEAD
+[Unreleased]: https://github.com/arcaenux/RepoClue/compare/v0.2.0b2...HEAD
+[0.2.0b2]: https://github.com/arcaenux/RepoClue/compare/v0.2.0b1...v0.2.0b2
 [0.2.0b1]: https://github.com/arcaenux/RepoClue/compare/v0.1.0...v0.2.0b1
 [0.1.0]: https://github.com/arcaenux/RepoClue/releases/tag/v0.1.0

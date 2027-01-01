@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `match` lists general advice, such as a linter, after repos that fit your project.
 - `repoclue browse` is now a command. To search for that word, use
   `repoclue search browse`.
 
@@ -24,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - "Who is it for" no longer mistakes "user interfaces" for people, or quotes advice
   to contributors.
+- `match` no longer takes a web framework's "router" for network hardware, or offers
+  repos made for CodeIgniter, CakePHP, Yii, WooCommerce, PrestaShop or Shopify to
+  projects that do not use them.
 - "What is it" no longer repeats a README sentence the description already says.
 
 - `match` shows each repo's link again without `--details`, so you can open it.

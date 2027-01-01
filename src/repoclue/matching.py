@@ -58,8 +58,9 @@ MAX_EVIDENCE_COUNTED = 3
 # A repo whose description names one of these is made for people who use it, so it
 # is only shown to a project that uses it too (or that shares another one it names).
 PLATFORMS = (
-    "react", "vue", "angular", "svelte", "jquery", "laravel", "symfony", "wordpress",
-    "typo3", "filamentphp", "drupal", "magento",
+    "react", "vue", "angular", "svelte", "jquery", "laravel", "symfony", "codeigniter", "cakephp",
+    "yii", "wordpress",
+    "typo3", "filamentphp", "drupal", "magento", "woocommerce", "prestashop", "shopify",
     "django", "flask", "rails", "spring", "flutter", "react native", "cordova", "ionic",
     "android", "ios", "electron", "tauri", "unity", "minecraft", "blender", "anki",
 )  # fmt: skip
@@ -182,10 +183,16 @@ def _for_other_platform(repo: dict, profile: ProjectProfile) -> bool:
     return bool(named) and not any(used)
 
 
+def _is_general(need: Need) -> bool:
+    """Advice that would fit almost any project, unless the user asked for it."""
+    return need.source != USER_NEED and (need.kind == GENERAL or need.vague)
+
+
 def _choose(candidates: list[Match]) -> list[Match]:
     """Pick a varied set: after each pick, more of the same need is worth less.
 
-    The best result for each need the user typed comes before everything else.
+    The best result for each need the user typed comes before everything else, and
+    general advice, which fits any project, is listed after what fits this one.
     """
     chosen: list[Match] = []
     left = list(candidates)
@@ -200,14 +207,12 @@ def _choose(candidates: list[Match]) -> list[Match]:
         chosen.append(best)
         left.remove(best)
         per_need[best.need.search] += 1
-        limit = (
-            MAX_GENERAL_RESULTS if best.need.kind == GENERAL or best.need.vague else MAX_PER_NEED
-        )
+        limit = MAX_GENERAL_RESULTS if _is_general(best.need) else MAX_PER_NEED
         if best.need.source == USER_NEED:
             limit = MAX_RESULTS  # they asked for exactly this
         if per_need[best.need.search] >= limit:
             left = [m for m in left if m.need.search != best.need.search]
-    return chosen
+    return sorted(chosen, key=lambda match: _is_general(match.need))  # keeps the rest in order
 
 
 def rank_matches(

@@ -383,7 +383,7 @@ evidence = ["vpn", "wireguard", "dns", "proxy"]
 
 [networking]
 search = "network tools"
-readme = ["network tool", "network scanner", "packet sniffer", "wifi", "router", "openwrt", "ip tracker", "ip address", "ip track"]
+readme = ["network tool", "network scanner", "packet sniffer", "wifi", "wifi router", "home router", "openwrt", "ip tracker", "ip address", "ip track"]
 uses = ["paramiko", "netmiko", "socketioxide"]
 evidence = ["network", "networking", "wifi", "latency", "packet"]
 

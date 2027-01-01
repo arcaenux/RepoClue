@@ -1,8 +1,12 @@
 # RepoClue
 
-Find GitHub repos worth your time, right from your terminal. Today RepoClue
-searches GitHub, shows the most relevant repositories first, and explains any
-repo at a glance.
+Point RepoClue at your project. It finds GitHub repos you didn't know you needed,
+and says why each one is there. It can also search GitHub and explain any repo at
+a glance, right from your terminal.
+
+> **Beta.** `repoclue match` is new, and its first guesses are often wrong. You see
+> them before anything is sent and can drop, change or add your own. Please
+> [tell us](https://github.com/arcaenux/RepoClue/issues) what it got wrong.
 
 ```
 $ repoclue search "static site generator" --language go --limit 3

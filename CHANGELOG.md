@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0b1] - 2027-01-01
+
+A beta. `match` is new and its guesses are often wrong: in our last check on 89
+public projects, the first guess was right about 6 times in 10. You see every
+guess first and can drop or change it before anything is sent.
+
 ### Added
 
 - `repoclue match [FOLDER]` looks at a project's README, dependency files and file
@@ -24,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `repoclue search QUERY` command. The old form, `repoclue QUERY`, still works.
 - `--refresh` to ignore saved answers. Search answers are now saved for one hour,
   so repeated searches are instant, work offline and spare GitHub's limits.
+- A warning about new repos with many stars but no forks, a common sign of fake
+  popularity. `match` leaves them out and says how many.
 - Optional GitHub token support, found in `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`.
 - Running `repoclue` with no arguments shows short help with examples.
 - `--version`.
@@ -57,5 +65,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Print each repository's full name, star count, description, and URL.
 - Show a clear message and exit with code 1 for empty queries, GitHub API errors, rate limits, and network failures.
 
-[Unreleased]: https://github.com/arcaenux/RepoClue/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/arcaenux/RepoClue/compare/v0.2.0b1...HEAD
+[0.2.0b1]: https://github.com/arcaenux/RepoClue/compare/v0.1.0...v0.2.0b1
 [0.1.0]: https://github.com/arcaenux/RepoClue/releases/tag/v0.1.0

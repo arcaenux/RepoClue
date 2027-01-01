@@ -89,6 +89,7 @@ class RepoReport:
     audience: str | None  # a README sentence saying who it is for
     audience_topics: tuple[str, ...]  # topics that name a group of people
     install: str | None  # an install command found in the README; never run
+    doubtful_stars: bool = False  # see has_doubtful_stars()
 
     def activity(self, now: datetime | None = None) -> str:
         """'Archived', 'Active' or 'Quiet'. Quiet is not dead: it may be finished."""
@@ -116,6 +117,25 @@ def _text(value: object) -> str:
 def _repo_name(repo: dict) -> str:
     """'requests' from 'psf/requests'."""
     return _text(repo.get("full_name")).rpartition("/")[2]
+
+
+NEW_REPO_DAYS = 90
+MANY_STARS = 50
+
+
+def has_doubtful_stars(repo: dict, now: datetime | None = None) -> bool:
+    """True for a new repo with many stars and not one fork.
+
+    Real interest brings at least a few forks. Stars alone, within weeks, are a
+    common sign of bought popularity, often used to spread fake downloads of
+    well-known programs. It is a sign, not proof.
+    """
+    created = _parse_time(repo.get("created_at"))
+    stars = repo.get("stargazers_count")
+    if created is None or created.tzinfo is None or not isinstance(stars, int):
+        return False
+    is_new = (now or datetime.now(UTC)) - created <= timedelta(days=NEW_REPO_DAYS)
+    return is_new and stars >= MANY_STARS and repo.get("forks_count") == 0
 
 
 def build_report(repo: dict, readme: str | None, release: dict | None) -> RepoReport:
@@ -153,6 +173,7 @@ def build_report(repo: dict, readme: str | None, release: dict | None) -> RepoRe
         audience=readme_audience(readme or ""),
         audience_topics=audience_topics(topics),
         install=readme_install(readme or "", project=_repo_name(repo)),
+        doubtful_stars=has_doubtful_stars(repo),
     )
 
 

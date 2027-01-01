@@ -13,6 +13,7 @@ from repoclue import __version__
 from repoclue.cache import Cache, default_cache_dir
 from repoclue.choose import HELP, SEARCH, STOP, read_answer
 from repoclue.display import (
+    format_left_out,
     format_matches,
     format_plan,
     format_profile,
@@ -32,7 +33,7 @@ from repoclue.github.errors import (
 from repoclue.matching import rank_matches
 from repoclue.needs import MAX_SEARCHES, Need, RuleError, find_needs, guess_needs, load_rules
 from repoclue.project_scan import ProjectProfile, scan_project
-from repoclue.repo_report import build_report, parse_repo
+from repoclue.repo_report import build_report, has_doubtful_stars, parse_repo
 from repoclue.text import clean_text
 
 # "best-match" is not a GitHub value: it means "send no sort" (GitHub's default).
@@ -381,6 +382,8 @@ def run_match(args: argparse.Namespace) -> None:
             )
             searches.append((need, result.get("items") or []))
     format_matches(rank_matches(profile, searches), details=args.details)
+    found = {r.get("full_name"): r for _, repos in searches for r in repos if isinstance(r, dict)}
+    format_left_out(sum(has_doubtful_stars(repo) for repo in found.values()))
 
 
 def main(argv: list[str] | None = None) -> None:

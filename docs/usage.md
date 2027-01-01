@@ -195,7 +195,9 @@ it looks at the start of your README, your project's own description and the
 libraries it uses (their names are never sent). What your README says first counts most.
 
 **Results.** Forks, archived repos, the project itself, libraries the project
-already uses and duplicates are removed. So are adult content and, for the
+already uses and duplicates are removed. New repos with 50 or more stars and no
+forks are left out too, because that is a common sign of bought popularity;
+`search` and `inspect` show a warning instead. So are adult content and, for the
 built-in rules, repos with fewer than 10 stars or made only for a platform your
 project does not use. At most five repos are shown, picked to help in different
 ways. `--details` adds a line on why it matters, where there is one. Every

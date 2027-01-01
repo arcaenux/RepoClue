@@ -9,7 +9,7 @@ from typing import TextIO
 from repoclue.matching import Match
 from repoclue.needs import USER_NEED, Need
 from repoclue.project_scan import CI, DOCS, LICENSE, LINT, README, TESTS, ProjectProfile
-from repoclue.repo_report import ACTIVE, ARCHIVED, NOT_STATED, QUIET, RepoReport
+from repoclue.repo_report import ACTIVE, ARCHIVED, NOT_STATED, QUIET, RepoReport, has_doubtful_stars
 from repoclue.text import clean_text
 
 STAR = "★"
@@ -57,7 +57,15 @@ def format_results(result: dict, out: TextIO | None = None) -> None:
         print(header, file=out)
         print(clean_text(repo.get("description")) or "No description provided.", file=out)
         print(clean_text(repo.get("html_url")), file=out)
+        if has_doubtful_stars(repo):
+            print(DOUBTFUL_STARS, file=out)
         print(file=out)
+
+
+DOUBTFUL_STARS = (
+    "Careful: this repo is new and has many stars but no forks, a common sign of fake "
+    "popularity. Do not download programs from it unless you trust the owner."
+)
 
 
 # --- inspect -----------------------------------------------------------------
@@ -190,6 +198,8 @@ def format_report(
     lines = ["", header, clean_text(report.url)]
     if report.fork_of:
         lines.append(f"A fork of {clean_text(report.fork_of)}")
+    if report.doubtful_stars:
+        lines += ["", textwrap.fill(DOUBTFUL_STARS, width=width)]
     lines.append("")
     lines += _block("What is it", what_it_is(report, out), width)
     lines += _block("Who is it for", who_it_is_for(report, out), width)
@@ -368,6 +378,16 @@ def format_matches(
     if not details:
         lines.append("Links and full reasons: add --details")
     print("\n".join(lines), file=out)
+
+
+def format_left_out(count: int, out: TextIO | None = None) -> None:
+    """Say how many results were hidden because their stars look bought."""
+    if count:
+        repos = "1 new repo" if count == 1 else f"{count} new repos"
+        print(
+            f"Left out {repos} with many stars but no forks, a common sign of fake popularity.",
+            file=out or sys.stdout,
+        )
 
 
 def _match_short(match: Match, out: TextIO, width: int) -> list[str]:

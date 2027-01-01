@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `repoclue search QUERY` command. The old form, `repoclue QUERY`, still works.
 - `--refresh` to ignore saved answers. Search answers are now saved for one hour,
   so repeated searches are instant, work offline and spare GitHub's limits.
+- A warning about new repos with many stars but no forks, a common sign of fake
+  popularity. `match` leaves them out and says how many.
 - Optional GitHub token support, found in `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`.
 - Running `repoclue` with no arguments shows short help with examples.
 - `--version`.

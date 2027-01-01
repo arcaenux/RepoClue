@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 
 from repoclue.needs import GENERAL, PURPOSE, SUBJECT, TOOL, TOPIC, USER_NEED, Need
 from repoclue.project_scan import ProjectProfile, normalise
-from repoclue.repo_report import ACTIVE, ACTIVE_DAYS, QUIET
+from repoclue.repo_report import ACTIVE, ACTIVE_DAYS, QUIET, has_doubtful_stars
 
 # --- Scoring: every number that decides the order is here ---------------------------------
 #
@@ -222,7 +222,7 @@ def rank_matches(
         for rank, repo in enumerate(repos):
             if not isinstance(repo, dict) or is_excluded(repo, profile):
                 continue
-            if _is_adult(repo, need):
+            if _is_adult(repo, need) or has_doubtful_stars(repo, now):
                 continue
             if need.source != USER_NEED and (
                 _stars(repo) < MIN_STARS or _for_other_platform(repo, profile)

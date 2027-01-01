@@ -10,6 +10,7 @@ from repoclue.repo_report import (
     QUIET,
     audience_topics,
     build_report,
+    has_doubtful_stars,
     parse_repo,
     plain_text,
     prose_paragraphs,
@@ -398,3 +399,23 @@ def test_activity_boundary_is_about_six_months():
 
     assert activity(182) == ACTIVE
     assert activity(183) == QUIET
+
+
+NOW_2027 = datetime(2027, 1, 1, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("changes", "doubtful"),
+    [
+        ({}, True),
+        ({"forks_count": 1}, False),
+        ({"stargazers_count": 49}, False),
+        ({"created_at": "2026-06-01T00:00:00Z"}, False),
+        ({"forks_count": None}, False),  # not told: do not accuse
+        ({"created_at": None}, False),
+        ({"created_at": "2026-12-27"}, False),
+    ],
+)
+def test_many_stars_without_forks_on_a_new_repo_is_doubtful(changes, doubtful):
+    repo = {"created_at": "2026-12-27T10:00:00Z", "stargazers_count": 150, "forks_count": 0}
+    assert has_doubtful_stars({**repo, **changes}, NOW_2027) is doubtful

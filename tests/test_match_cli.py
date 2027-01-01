@@ -1,6 +1,7 @@
 """`repoclue match` end to end, with GitHub faked by respx: no real internet."""
 
 import io
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -376,3 +377,48 @@ def test_yes_flag_spellings(capsys, tmp_path, flag):
     code, _, _ = run(capsys, "match", str(project), "--need", "x y z", flag)
     assert code == 0
     assert respx.calls.call_count == 1
+
+
+def doubtful_repo():
+    created = datetime.now(UTC) - timedelta(days=4)
+    return repo_json(
+        "fake/pdf-pro",
+        "PDF OCR for Windows",
+        stars=150,
+        forks_count=0,
+        created_at=created.isoformat(),
+    )
+
+
+@respx.mock
+def test_repos_with_doubtful_stars_are_left_out_and_counted(capsys, tmp_path):
+    result = {"total_count": 4, "items": [doubtful_repo(), *OCR_RESULT["items"]]}
+    respx.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=result))
+    code, out, _ = run(capsys, "match", str(scanned_project(tmp_path)), "--yes")
+    assert code == 0
+    assert "fake/pdf-pro" not in out
+    assert "ocrmypdf/ocrmypdf" in out
+    assert "Left out 1 new repo with many stars but no forks" in out
+
+
+@respx.mock
+def test_search_shows_but_warns_about_doubtful_stars(capsys):
+    result = {"total_count": 1, "items": [doubtful_repo()]}
+    respx.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=result))
+    code, out, _ = run(capsys, "search", "pdf")
+    assert code == 0
+    assert "fake/pdf-pro" in out
+    assert "sign of fake popularity" in out
+
+
+@respx.mock
+def test_inspect_warns_about_doubtful_stars(capsys):
+    respx.get("https://api.github.com/repos/fake/pdf-pro").mock(
+        return_value=httpx.Response(200, json=doubtful_repo())
+    )
+    respx.get(url__startswith="https://api.github.com/repos/fake/pdf-pro/").mock(
+        return_value=httpx.Response(404, json={"message": "Not Found"})
+    )
+    code, out, _ = run(capsys, "inspect", "fake/pdf-pro")
+    assert code == 0
+    assert "sign of fake popularity" in " ".join(out.split())

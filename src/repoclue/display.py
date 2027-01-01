@@ -380,14 +380,25 @@ def format_matches(
     print("\n".join(lines), file=out)
 
 
+def left_out_message(count: int) -> str:
+    """How many results were hidden because their stars look bought; "" if none."""
+    if not count:
+        return ""
+    repos = "1 new repo" if count == 1 else f"{count} new repos"
+    return f"Left out {repos} with many stars but no forks, a common sign of fake popularity."
+
+
 def format_left_out(count: int, out: TextIO | None = None) -> None:
-    """Say how many results were hidden because their stars look bought."""
     if count:
-        repos = "1 new repo" if count == 1 else f"{count} new repos"
-        print(
-            f"Left out {repos} with many stars but no forks, a common sign of fake popularity.",
-            file=out or sys.stdout,
-        )
+        print(left_out_message(count), file=out or sys.stdout)
+
+
+def short_reason(match: Match) -> str:
+    """Why this repo is here, leaving out what its description already shows."""
+    reason = clean_text(match.need.fact)
+    if match.topic:  # the description alone does not show why it fits
+        reason += f' This repo is tagged "{clean_text(match.topic)}".'
+    return reason
 
 
 def _match_short(match: Match, out: TextIO, width: int) -> list[str]:
@@ -396,10 +407,7 @@ def _match_short(match: Match, out: TextIO, width: int) -> list[str]:
     description = shorten(clean_text(match.description), REPO_FACT_LIMIT, out)
     if description:
         lines.append(_indented(description, width))
-    reason = f"Why: {clean_text(match.need.fact)}"
-    if match.topic:  # the description alone does not show why it fits
-        reason += f' This repo is tagged "{clean_text(match.topic)}".'
-    lines.append(_indented(reason, width))
+    lines.append(_indented(f"Why: {short_reason(match)}", width))
     lines.append(f"   {clean_text(match.url)}")
     return lines
 

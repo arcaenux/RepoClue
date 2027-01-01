@@ -252,6 +252,40 @@ More about one: repoclue inspect owner/name
 Full reasons: add --details
 ```
 
+## Full screen: `browse` and `match --ui`
+
+```bash
+repoclue browse "web scraper"
+repoclue browse "web scraper" --language go --min-stars 100
+repoclue browse                # type the words on the screen
+repoclue match . --ui          # your project's suggestions on the same screen
+```
+
+`browse` takes `--language`, `--min-stars` and `--refresh`, like `search`.
+`match --ui` asks its usual question first, and sends nothing until you agree.
+
+| Key | What it does |
+|---|---|
+| `↑` `↓` (or `k` `j`, or the mouse) | choose a repo |
+| `enter` | open it on GitHub in your browser |
+| `c` | copy its `git clone` command |
+| `space` | read further down the preview, then back to the top |
+| `l` (or click a language) | show one language only; asks GitHub nothing |
+| `m` | load 30 more (`browse` only; GitHub stops at 1,000) |
+| `/` | change the search words (`browse` only); `esc` goes back |
+| `r` | try again after a problem |
+| `t` | next colours: Warm dark, Warm light, Paper, Ink |
+| `q` | quit (`ctrl+q` while typing) |
+
+`●` is a repo pushed to in the last 6 months, `○` is a quieter one. The colours
+you choose are remembered in `settings.json` in your system's settings folder.
+
+Each preview needs one request for the README, made only when you rest on a repo.
+Without a token GitHub allows 60 of those an hour.
+
+The screen needs a real terminal. In Git Bash on Windows, use Windows Terminal or
+put `winpty` before the command.
+
 ## Saved answers (cache)
 
 RepoClue saves each answer from GitHub for one hour, so repeating a search
@@ -297,6 +331,7 @@ results you redirect to a file.
 | `Error: 'X' is not a GitHub repo. ...` | `inspect` needs `owner/name` or a GitHub link. Nothing was sent. |
 | `There is no public repo called owner/name on GitHub. ...` | Check the spelling. A private repo needs a token that can see it. |
 | `Error: 'X' is not a folder.` | `match` needs a folder that exists. |
+| `The full-screen view needs a real terminal; ...` | `browse` and `match --ui` cannot be piped or sent to a file. |
 | `Nothing was sent. To search without being asked, add --yes.` | `match` could not ask because no keyboard was attached. |
 | `RepoClue could not tell what this project is about in this project. ...` | No rule fits; describe what you need with `--need`. |
 | `RepoClue's rules file has a mistake: ...` | The installed `needs.toml` is invalid; the message names the rule. |

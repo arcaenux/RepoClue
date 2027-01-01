@@ -14,7 +14,7 @@ pip install -e ".[dev]"
 ```
 
 `-e` (editable) means your changes to `src/` take effect without reinstalling.
-`.[dev]` adds the development tools: pytest, respx and Ruff.
+`.[dev]` adds the development tools: pytest, pytest-asyncio, respx and Ruff.
 
 ## Checks
 
@@ -37,7 +37,7 @@ cache from every test.
 ```
 src/repoclue/
 ├── __init__.py       # version number
-├── cli.py            # commands, options and error messages
+├── cli.py            # commands and options
 ├── display.py        # prints results, repo reports and match output; only displays
 ├── repo_report.py    # explains one repo: reads names, READMEs and facts
 ├── project_scan.py   # reads a project folder privately -> ProjectProfile
@@ -47,6 +47,10 @@ src/repoclue/
 ├── data/
 │   ├── needs.toml    # readable rules: project facts -> GitHub searches
 │   └── subjects.toml # everyday subjects a README can be about
+├── messages.py       # a clear message for each kind of error
+├── ui.py             # the full-screen view (browse, match --ui)
+├── themes.py         # its colours, and remembering the chosen ones
+├── clipboard.py      # copies the clone command
 ├── text.py           # makes text from GitHub safe for the terminal
 ├── cache.py          # saves GitHub answers on disk for an hour
 └── github/

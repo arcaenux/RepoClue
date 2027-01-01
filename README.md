@@ -131,6 +131,19 @@ How to start   python -m pip install requests
 
 A full link works too: `repoclue inspect https://github.com/psf/requests`.
 
+Rather look around? `browse` is full screen, with a preview of whichever repo you
+rest on:
+
+```bash
+repoclue browse "terminal user interface"
+```
+
+![A list of repos beside a preview of Textual: what it is, whether it is alive, its licence and its install command](docs/images/browse.png)
+
+Press `t` to change the colours, `enter` to open a repo in your browser and `c` to
+copy its `git clone` command. `repoclue match . --ui` shows your project's
+suggestions on the same screen.
+
 ## Using a GitHub token (optional)
 
 RepoClue works without an account. A token raises GitHub's limits from
@@ -148,7 +161,6 @@ or saves your token.
 
 Not built yet:
 
-- `repoclue browse TOPIC`: full-screen browsing with previews
 - `repoclue trending`: repos taking off between two dates
 
 ## Contributing and licence

@@ -1,5 +1,7 @@
 """End-to-end tests of the command line, with GitHub faked by respx."""
 
+import subprocess
+import sys
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -7,7 +9,7 @@ import pytest
 import respx
 
 from repoclue import cli
-from repoclue.cli import describe_wait
+from repoclue.messages import describe_wait
 
 SEARCH_URL = "https://api.github.com/search/repositories"
 
@@ -259,3 +261,10 @@ def test_linux_keeps_its_encoding(monkeypatch):
     out, _ = fake_streams(monkeypatch, "linux")
     cli.use_safe_output({"MSYSTEM": "MINGW64"})
     assert out.settings == {"errors": "replace"}
+
+
+def test_the_screen_library_is_not_loaded_for_other_commands():
+    """Textual is slow to load, so a plain search must not pay for it."""
+    code = "import sys, repoclue.cli; print('textual' in sys.modules)"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert done.stdout.strip() == "False"

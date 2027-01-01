@@ -5,7 +5,6 @@ import os
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import NoReturn
 
@@ -19,18 +18,15 @@ from repoclue.display import (
     format_profile,
     format_report,
     format_results,
+    left_out_message,
+    short_reason,
+    supports_unicode,
 )
-from repoclue.github.auth import GH_SOURCE, Token, find_token
+from repoclue.github.auth import Token, find_token
 from repoclue.github.client import GitHubClient
-from repoclue.github.errors import (
-    AccessDeniedError,
-    APIError,
-    BadTokenError,
-    NetworkError,
-    NotFoundError,
-    RateLimitError,
-)
+from repoclue.github.errors import GitHubError, NotFoundError
 from repoclue.matching import rank_matches
+from repoclue.messages import error_message
 from repoclue.needs import MAX_SEARCHES, Need, RuleError, find_needs, guess_needs, load_rules
 from repoclue.project_scan import ProjectProfile, scan_project
 from repoclue.repo_report import build_report, has_doubtful_stars, parse_repo
@@ -45,7 +41,7 @@ SORT_CHOICES = [BEST_MATCH, "stars", "forks", "updated"]
 # search, so the old form `repoclue "web scraper"` keeps working. A command name
 # is added here only once that command exists, so searching for that word keeps
 # working until then. To search for a command's name, use `repoclue search NAME`.
-COMMANDS = ("search", "inspect", "match")
+COMMANDS = ("search", "inspect", "match", "browse")
 TOP_LEVEL_FLAGS = ("-h", "--help", "--version")
 
 SHORT_HELP = """\
@@ -57,8 +53,9 @@ Try:
   repoclue search "pdf parser" --language python --min-stars 500
   repoclue inspect psf/requests
   repoclue match .
+  repoclue browse "web scraper"
 
-More options: repoclue search --help, repoclue inspect --help, repoclue match --help
+More options: add --help to any command, e.g. repoclue match --help
 """
 
 
@@ -144,6 +141,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="show more: what was read, full reasons and why each repo matters",
     )
     match.add_argument(
+        "--ui",
+        action="store_true",
+        help="show the results full screen, with a preview of each repo",
+    )
+    match.add_argument(
+        "--refresh",
+        action="store_true",
+        help="ask GitHub again instead of using answers saved in the last hour",
+    )
+
+    browse = commands.add_parser(
+        "browse",
+        help="search full screen, with a preview of each repo",
+        description=(
+            "Search GitHub full screen: a list of repos beside a preview that says what "
+            "each one is, who it is for, whether it is alive and how to start."
+        ),
+    )
+    browse.add_argument(
+        "topic", nargs="*", help="words to search for (leave out to type them on the screen)"
+    )
+    browse.add_argument("--language", help="only repos in this language, e.g. python")
+    browse.add_argument("--min-stars", type=int, help="only repos with at least this many stars")
+    browse.add_argument(
         "--refresh",
         action="store_true",
         help="ask GitHub again instead of using answers saved in the last hour",
@@ -167,40 +188,6 @@ def fail(message: str) -> NoReturn:
     sys.stdout.flush()  # anything already printed comes first, even when piped
     print(message, file=sys.stderr)
     sys.exit(1)
-
-
-def describe_wait(reset_at: datetime | None, now: datetime) -> str:
-    """'Try again at 14:32 (in about 2 minutes).' in the user's local time."""
-    if reset_at is None:
-        return "Try again in a minute."
-    seconds = max(0, round((reset_at - now).total_seconds()))
-    if seconds < 60:
-        wait = f"{seconds} seconds"
-    else:
-        minutes = -(-seconds // 60)  # round up
-        wait = "1 minute" if minutes == 1 else f"{minutes} minutes"
-    clock = reset_at.astimezone().strftime("%H:%M")
-    return f"Try again at {clock} (in about {wait})."
-
-
-def rate_limit_message(error: RateLimitError, token: Token | None, now: datetime) -> str:
-    lines = ["GitHub's request limit was reached. " + describe_wait(error.reset_at, now)]
-    if token is None:
-        lines.append(
-            "Tip: with a GitHub token, searches go from 10 to 30 a minute and other "
-            "requests from 60 to 5,000 an hour. Set GH_TOKEN, or log in with `gh auth login`."
-        )
-    return "\n".join(lines)
-
-
-def bad_token_message(token: Token | None) -> str:
-    if token is None:  # Should not happen: GitHub only says 401 when a token was sent.
-        return "GitHub rejected the request as unauthorised."
-    if token.source == GH_SOURCE:
-        fix = "Run `gh auth login` again, or log out with `gh auth logout` to search without one."
-    else:
-        fix = f"Check that it has not expired, or unset {token.source} to search without one."
-    return f"GitHub rejected the token from {token.source}. {fix}"
 
 
 def use_safe_output(env: dict[str, str] | None = None) -> None:
@@ -229,18 +216,11 @@ def explain_errors(token: Token | None) -> Iterator[None]:
     """Turn any problem inside the `with` block into a clear message and exit 1."""
     try:
         yield
-    except ValueError as error:
-        fail(f"Error: {error}")
-    except RateLimitError as error:
-        fail(rate_limit_message(error, token, datetime.now(UTC)))
-    except BadTokenError:
-        fail(bad_token_message(token))
-    except AccessDeniedError as error:
-        fail(f"GitHub refused access: {clean_text(str(error))}")
-    except APIError as error:
-        fail(f"GitHub returned an error ({error.status}): {clean_text(str(error))}")
-    except NetworkError:
-        fail("Could not reach GitHub. Check your internet connection and try again.")
+    except (GitHubError, ValueError) as error:
+        message = error_message(error, token)
+        if message is None:
+            raise
+        fail(message)
 
 
 def make_client(token: Token | None, refresh: bool) -> GitHubClient:
@@ -339,7 +319,36 @@ def choose_needs(guesses: list[Need], profile: ProjectProfile, details: bool = F
             print(f"\n{clean_text(note)}")
 
 
+def need_screen() -> None:
+    """Stop with a clear message if there is no real terminal to draw on."""
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        return
+    message = "The full-screen view needs a real terminal; it cannot be piped or redirected."
+    if sys.platform == "win32" and os.environ.get("MSYSTEM"):
+        message += " In Git Bash, use Windows Terminal, or put winpty before the command."
+    fail(message)
+
+
+def run_browse(args: argparse.Namespace) -> None:
+    need_screen()
+    # Imported here because it is slow to load and the other commands never need it.
+    from repoclue.ui import Browser
+
+    token = find_token()
+    with make_client(token, args.refresh) as client:
+        Browser(
+            client,
+            token,
+            query=" ".join(args.topic),
+            language=args.language,
+            min_stars=args.min_stars,
+            plain=not supports_unicode(sys.stdout),
+        ).run()
+
+
 def run_match(args: argparse.Namespace) -> None:
+    if args.ui:
+        need_screen()  # before any question, so no answer is wasted
     folder = Path(args.path)
     if not folder.is_dir():
         fail(f"Error: '{args.path}' is not a folder.")
@@ -381,9 +390,24 @@ def run_match(args: argparse.Namespace) -> None:
                 need.search, language=need.language, limit=RESULTS_PER_SEARCH
             )
             searches.append((need, result.get("items") or []))
-    format_matches(rank_matches(profile, searches), details=args.details)
+    matches = rank_matches(profile, searches)
     found = {r.get("full_name"): r for _, repos in searches for r in repos if isinstance(r, dict)}
-    format_left_out(sum(has_doubtful_stars(repo) for repo in found.values()))
+    left_out = sum(has_doubtful_stars(repo) for repo in found.values())
+    if args.ui and matches:
+        from repoclue.ui import Browser, Item
+
+        with make_client(token, args.refresh) as client:
+            Browser(
+                client,
+                token,
+                items=[Item(found[m.full_name], why=short_reason(m)) for m in matches],
+                title=folder.resolve().name,
+                note=left_out_message(left_out),
+                plain=not supports_unicode(sys.stdout),
+            ).run()
+        return
+    format_matches(matches, details=args.details)
+    format_left_out(left_out)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -399,6 +423,8 @@ def main(argv: list[str] | None = None) -> None:
         run_inspect(args)
     elif args.command == "match":
         run_match(args)
+    elif args.command == "browse":
+        run_browse(args)
 
 
 if __name__ == "__main__":

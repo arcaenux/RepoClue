@@ -35,7 +35,8 @@ of two halves: a project fact and a repo fact. It needs no internet.
 **`display.py`** owns presentation. It turns GitHub's answer into readable
 lines and picks plain symbols on terminals that cannot show `★`.
 
-**`ui.py`** is the full-screen view, used by `browse` and `match`. It is a
+**`ui.py`** is the full-screen view, used by `browse` and `match`. It has a tab
+for each of Search, This project and Inspect. It is a
 Textual app that reuses `RepoReport` for its preview. It is imported only when it
 is needed, because Textual is slow to load. **`themes.py`** holds its colours and
 remembers the chosen set; **`clipboard.py`** copies the clone command.
@@ -123,8 +124,21 @@ ui.py    fetch_details()       rest 0.35 seconds on a repo? fetch its README;
 repo_report.py build_report()  README -> what, who for, how to start
 ```
 
+`match` uses the same screen, with two steps in front:
+
+```
+ui.py    scan()                read the folder on another thread; guess the needs
+ui.py    draw_plan()           show the exact words; x, e and a go through
+                               choose.py read_answer(), as the text question does
+ui.py    fetch_matches()       only after Enter: one search per need, then
+                               matching.py rank_matches() picks the best few
+```
+
 ## Decisions
 
+- **Three visible tabs, not typed commands.** RepoClue has three jobs, so all three
+  stay in view and nobody has to remember a command. `tab` works while typing, because
+  numbers would be typed into the search box. Each tab keeps its place.
 - **The screen never waits.** Every request runs on its own daemon thread, so keys
   keep working and quitting is instant even on a dead connection.
 - **A preview costs one request.** The search answer already holds the stars,

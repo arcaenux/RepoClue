@@ -248,7 +248,7 @@ def format_profile(
     if details:
         lines = _profile_details(profile)
     else:
-        lines = ["", _indented(_profile_line(profile, out), _screen_width(width), "", "")]
+        lines = ["", _indented(profile_line(profile, out), _screen_width(width), "", "")]
     if profile.stopped_early:
         lines.append(
             f"  (Very large folder: only the first {profile.files_seen:,} files were counted.)"
@@ -256,7 +256,7 @@ def format_profile(
     print("\n".join(lines), file=out)
 
 
-def _profile_line(profile: ProjectProfile, out: TextIO) -> str:
+def profile_line(profile: ProjectProfile, out: TextIO) -> str:
     """'Python project · 5 libraries · no tests, no licence'."""
     language = profile.main_language
     parts = [f"{language} project" if language else "No programming language recognised"]

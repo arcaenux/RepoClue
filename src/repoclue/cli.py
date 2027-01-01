@@ -18,15 +18,13 @@ from repoclue.display import (
     format_profile,
     format_report,
     format_results,
-    left_out_message,
-    short_reason,
     supports_unicode,
 )
 from repoclue.github.auth import Token, find_token
 from repoclue.github.client import GitHubClient
 from repoclue.github.errors import GitHubError, NotFoundError
 from repoclue.matching import rank_matches
-from repoclue.messages import error_message
+from repoclue.messages import error_message, not_found_message
 from repoclue.needs import MAX_SEARCHES, Need, RuleError, find_needs, guess_needs, load_rules
 from repoclue.project_scan import ProjectProfile, scan_project
 from repoclue.repo_report import build_report, has_doubtful_stars, parse_repo
@@ -251,13 +249,6 @@ def run_search(args: argparse.Namespace) -> None:
     format_results(result)
 
 
-def not_found_message(owner: str, name: str, token: Token | None) -> str:
-    message = f"There is no public repo called {owner}/{name} on GitHub. Check the spelling."
-    if token is None:
-        message += " If it is private, set GH_TOKEN to a token that can see it."
-    return message
-
-
 def run_inspect(args: argparse.Namespace) -> None:
     with explain_errors(None):
         owner, name = parse_repo(args.repo)  # checked before anything is sent
@@ -375,6 +366,15 @@ def run_match(args: argparse.Namespace) -> None:
         rules = load_rules()
     except RuleError as error:
         fail(f"RepoClue's rules file has a mistake: {error}")
+    if wants_screen(args):
+        from repoclue.ui import Browser, Project
+
+        token = find_token()
+        with make_client(token, args.refresh) as client:
+            project = Project(folder, rules, tuple(args.need), approved=args.yes)
+            plain = not supports_unicode(sys.stdout)
+            Browser(client, token, project=project, plain=plain).run()
+        return
     profile = scan_project(folder)
     format_profile(profile, details=args.details)
     at_keyboard = sys.stdin.isatty() and not args.yes
@@ -412,19 +412,6 @@ def run_match(args: argparse.Namespace) -> None:
     matches = rank_matches(profile, searches)
     found = {r.get("full_name"): r for _, repos in searches for r in repos if isinstance(r, dict)}
     left_out = sum(has_doubtful_stars(repo) for repo in found.values())
-    if wants_screen(args) and matches:
-        from repoclue.ui import Browser, Item
-
-        with make_client(token, args.refresh) as client:
-            Browser(
-                client,
-                token,
-                items=[Item(found[m.full_name], why=short_reason(m)) for m in matches],
-                title=folder.resolve().name,
-                note=left_out_message(left_out),
-                plain=not supports_unicode(sys.stdout),
-            ).run()
-        return
     format_matches(matches, details=args.details)
     format_left_out(left_out)
 

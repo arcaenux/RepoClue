@@ -2,8 +2,7 @@
 
 ## Who does what
 
-**`cli.py`** owns the command line: the commands and options, and the
-message shown for each kind of error. It does not know how HTTP works or
+**`cli.py`** owns the command line: the commands and options. It does not know how HTTP works or
 how results are laid out.
 
 **`github/`** owns everything about GitHub. `client.py` is the only code
@@ -35,6 +34,14 @@ of two halves: a project fact and a repo fact. It needs no internet.
 
 **`display.py`** owns presentation. It turns GitHub's answer into readable
 lines and picks plain symbols on terminals that cannot show `★`.
+
+**`ui.py`** is the full-screen view, used by `browse` and `match --ui`. It is a
+Textual app that reuses `RepoReport` for its preview. It is imported only when it
+is needed, because Textual is slow to load. **`themes.py`** holds its colours and
+remembers the chosen set; **`clipboard.py`** copies the clone command.
+
+**`messages.py`** turns an error into a clear message, so the command line and the
+full-screen view say the same thing.
 
 **`text.py`** makes untrusted text safe to print. **`cache.py`** saves
 answers on disk. Neither needs the internet, so both are easy to test and
@@ -97,11 +104,33 @@ choose.py      read_answer()     drop, change or add needs, then show them again
 github/        search_repositories()  at most 5 searches, 20 candidates each
 matching.py    rank_matches()    filter, score with WEIGHTS, require a true
                                  two-part reason, cap at 5 results
-display.py     format_matches()  description, reason, stars, language, activity
-                                 (--details adds links and fuller reasons)
+display.py     format_matches()  description, reason, link, stars, language,
+                                 activity (--details adds fuller reasons)
+```
+
+## How the full-screen view flows
+
+```
+repoclue browse "web scraper"
+
+cli.py   need_screen()         no real terminal? stop, nothing is sent
+ui.py    start_search()        show "Searching GitHub"
+ui.py    fetch_page()          ask for 30 repos on another thread
+ui.py    fill_list()           draw the rows that pass the language filter
+ui.py    choose()              show what the search already told us, at once
+ui.py    fetch_details()       rest 0.35 seconds on a repo? fetch its README;
+                               moving on first cancels it
+repo_report.py build_report()  README -> what, who for, how to start
 ```
 
 ## Decisions
+
+- **The screen never waits.** Every request runs on its own daemon thread, so keys
+  keep working and quitting is instant even on a dead connection.
+- **A preview costs one request.** The search answer already holds the stars,
+  licence and last push, so only the README is fetched.
+- **The screen opens github.com and nothing else.** Links and clone commands are
+  built from the checked `owner/name`, never taken from GitHub's text.
 
 - **Best match by default.** Without a `sort`, GitHub ranks by relevance.
   Sorting by stars lets famous repos that merely mention a word win.
@@ -140,5 +169,6 @@ display.py     format_matches()  description, reason, stars, language, activity
 ## Dependencies
 
 - **httpx**: sends HTTP requests to GitHub.
-- **platformdirs**: finds the right cache folder on Windows, macOS and Linux.
-- **pytest, respx, Ruff** (development only): tests, fake HTTP answers, and lint and formatting.
+- **textual**: draws the full-screen view and handles its keys and mouse.
+- **platformdirs**: finds the right cache and settings folders on Windows, macOS and Linux.
+- **pytest, pytest-asyncio, respx, Ruff** (development only): tests, tests of the screen, fake HTTP answers, and lint and formatting.

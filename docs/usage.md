@@ -159,7 +159,7 @@ answers means nothing is sent.
 |---|---|
 | `--need "TEXT"` | Search for something you need, e.g. `--need "read scanned PDFs"`. Can be repeated; searched first, in every language, and the best result for each comes first. |
 | `-y`, `--yes` | Search without asking first. Makes fewer, safer guesses, because nobody checks them. |
-| `--details` | Show more: everything that was read, full reasons, why each repo matters, and links. |
+| `--details` | Show more: everything that was read, full reasons and why each repo matters. |
 | `--refresh` | Ask GitHub again instead of using saved answers. |
 
 **Correcting its guesses.** RepoClue sees words, not meaning, so some guesses
@@ -226,26 +226,65 @@ Only these words are sent: no file contents, file paths or project name.
    The lean application framework for Python. Build sophisticated user interfaces with a
    simple Python API. Run your apps in the terminal and a web browser.
    Why: You asked for "terminal user interface".
+   https://github.com/Textualize/textual
 
 2. bonfy/github-trending  ★ 1,405  ·  Python  ·  Active
    Tracking the most popular Github repos, update daily(Python version)
    Why: Your project's description mentions "github repos" near the start.
+   https://github.com/bonfy/github-trending
 
 3. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
    Terminal User Interface for containers.
    Why: You asked for "terminal user interface".
+   https://github.com/TomasTomecek/sen
 
 4. tox-dev/tox  ★ 3,993  ·  Python  ·  Active
    Command line driven CI frontend and development task automation tool.
    Why: Your project's description mentions "terminal" near the start.
+   https://github.com/tox-dev/tox
 
 5. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
    :computer: C++ Functional Terminal User Interface. :heart:
    Why: You asked for "terminal user interface".
+   https://github.com/ArthurSonzogni/FTXUI
 
 More about one: repoclue inspect owner/name
-Links and full reasons: add --details
+Full reasons: add --details
 ```
+
+## Full screen: `browse` and `match --ui`
+
+```bash
+repoclue browse "web scraper"
+repoclue browse "web scraper" --language go --min-stars 100
+repoclue browse                # type the words on the screen
+repoclue match . --ui          # your project's suggestions on the same screen
+```
+
+`browse` takes `--language`, `--min-stars` and `--refresh`, like `search`.
+`match --ui` asks its usual question first, and sends nothing until you agree.
+
+| Key | What it does |
+|---|---|
+| `↑` `↓` (or `k` `j`, or the mouse) | choose a repo |
+| `enter` | open it on GitHub in your browser |
+| `c` | copy its `git clone` command |
+| `space` | read further down the preview, then back to the top |
+| `l` (or click a language) | show one language only; asks GitHub nothing |
+| `m` | load 30 more (`browse` only; GitHub stops at 1,000) |
+| `/` | change the search words (`browse` only); `esc` goes back |
+| `r` | try again after a problem |
+| `t` | next colours: Warm dark, Warm light, Paper, Ink |
+| `q` | quit (`ctrl+q` while typing) |
+
+`●` is a repo pushed to in the last 6 months, `○` is a quieter one. The colours
+you choose are remembered in `settings.json` in your system's settings folder.
+
+Each preview needs one request for the README, made only when you rest on a repo.
+Without a token GitHub allows 60 of those an hour.
+
+The screen needs a real terminal. In Git Bash on Windows, use Windows Terminal or
+put `winpty` before the command.
 
 ## Saved answers (cache)
 
@@ -292,6 +331,7 @@ results you redirect to a file.
 | `Error: 'X' is not a GitHub repo. ...` | `inspect` needs `owner/name` or a GitHub link. Nothing was sent. |
 | `There is no public repo called owner/name on GitHub. ...` | Check the spelling. A private repo needs a token that can see it. |
 | `Error: 'X' is not a folder.` | `match` needs a folder that exists. |
+| `The full-screen view needs a real terminal; ...` | `browse` and `match --ui` cannot be piped or sent to a file. |
 | `Nothing was sent. To search without being asked, add --yes.` | `match` could not ask because no keyboard was attached. |
 | `RepoClue could not tell what this project is about in this project. ...` | No rule fits; describe what you need with `--need`. |
 | `RepoClue's rules file has a mistake: ...` | The installed `needs.toml` is invalid; the message names the rule. |

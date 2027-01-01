@@ -11,3 +11,4 @@ def _isolate(monkeypatch, tmp_path):
     monkeypatch.setattr("repoclue.github.auth.token_from_gh_cli", lambda: None)
     # Each test gets its own empty cache folder, deleted afterwards.
     monkeypatch.setattr("repoclue.cli.default_cache_dir", lambda: tmp_path / "cache")
+    monkeypatch.setattr("repoclue.themes.settings_file", lambda: tmp_path / "settings.json")

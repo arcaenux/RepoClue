@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `repoclue browse [TOPIC]`: search full screen, with a preview of each repo saying
+  what it is, who it is for, whether it is alive and how to start. Filter by
+  language, load more, open a repo in your browser or copy its clone command.
+- `repoclue match --ui` shows a project's suggestions on the same screen.
+- Four sets of colours, changed with `t` and remembered.
+
+### Changed
+
+- `repoclue browse` is now a command. To search for that word, use
+  `repoclue search browse`.
+
+### Fixed
+
+- "Who is it for" no longer mistakes "user interfaces" for people, or quotes advice
+  to contributors.
+- "What is it" no longer repeats a README sentence the description already says.
+
+- `match` shows each repo's link again without `--details`, so you can open it.
+
 ## [0.2.0b1] - 2027-01-01
 
 A beta. `match` is new and its guesses are often wrong: in our last check on 89

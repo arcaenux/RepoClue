@@ -88,11 +88,13 @@ class GitHubClient:
         min_stars: int | None = None,
         sort: str | None = None,
         limit: int = 10,
+        page: int = 1,
     ) -> dict:
         """Search public repositories and return GitHub's JSON response.
 
         With no `sort`, GitHub ranks by best match (relevance). Sorting by stars
-        instead lets famous but unrelated repos push relevant ones down.
+        instead lets famous but unrelated repos push relevant ones down. `page` 2 is
+        the next `limit` results, and so on; GitHub stops at 1,000 in total.
         """
         query = query.strip()
         if not query:
@@ -110,6 +112,8 @@ class GitHubClient:
             query += f" stars:>={min_stars}"
 
         params: dict[str, Any] = {"q": query, "per_page": limit}
+        if page > 1:  # left out for page 1, so older saved answers still count
+            params["page"] = page
         if sort:
             params["sort"] = sort
             params["order"] = "desc"

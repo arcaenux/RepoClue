@@ -76,25 +76,30 @@ Only these words are sent: no file contents, file paths or project name.
    The lean application framework for Python. Build sophisticated user interfaces with a
    simple Python API. Run your apps in the terminal and a web browser.
    Why: You asked for "terminal user interface".
+   https://github.com/Textualize/textual
 
 2. bonfy/github-trending  ★ 1,405  ·  Python  ·  Active
    Tracking the most popular Github repos, update daily(Python version)
    Why: Your project's description mentions "github repos" near the start.
+   https://github.com/bonfy/github-trending
 
 3. TomasTomecek/sen  ★ 1,048  ·  Python  ·  Active
    Terminal User Interface for containers.
    Why: You asked for "terminal user interface".
+   https://github.com/TomasTomecek/sen
 
 4. tox-dev/tox  ★ 3,993  ·  Python  ·  Active
    Command line driven CI frontend and development task automation tool.
    Why: Your project's description mentions "terminal" near the start.
+   https://github.com/tox-dev/tox
 
 5. ArthurSonzogni/FTXUI  ★ 10,996  ·  C++  ·  Active
    :computer: C++ Functional Terminal User Interface. :heart:
    Why: You asked for "terminal user interface".
+   https://github.com/ArthurSonzogni/FTXUI
 
 More about one: repoclue inspect owner/name
-Links and full reasons: add --details
+Full reasons: add --details
 ```
 
 Without `--need`, RepoClue uses its rules (for example: a Python project
@@ -126,6 +131,19 @@ How to start   python -m pip install requests
 
 A full link works too: `repoclue inspect https://github.com/psf/requests`.
 
+Rather look around? `browse` is full screen, with a preview of whichever repo you
+rest on:
+
+```bash
+repoclue browse "terminal user interface"
+```
+
+![A list of repos beside a preview of Textual: what it is, whether it is alive, its licence and its install command](docs/images/browse.png)
+
+Press `t` to change the colours, `enter` to open a repo in your browser and `c` to
+copy its `git clone` command. `repoclue match . --ui` shows your project's
+suggestions on the same screen.
+
 ## Using a GitHub token (optional)
 
 RepoClue works without an account. A token raises GitHub's limits from
@@ -143,7 +161,6 @@ or saves your token.
 
 Not built yet:
 
-- `repoclue browse TOPIC`: full-screen browsing with previews
 - `repoclue trending`: repos taking off between two dates
 
 ## Contributing and licence

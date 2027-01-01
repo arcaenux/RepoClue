@@ -12,6 +12,7 @@ import contextlib
 import hashlib
 import json
 import os
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -58,7 +59,8 @@ class Cache:
         """Save a value. Failure to save is ignored: the cache is optional."""
         entry = {"saved_at": self._clock(), "data": value}
         target = self._file(key)
-        temporary = target.with_suffix(f".{os.getpid()}.tmp")
+        # The full-screen view saves from several threads, so the name includes the thread.
+        temporary = target.with_suffix(f".{os.getpid()}-{threading.get_ident()}.tmp")
         try:
             self.directory.mkdir(parents=True, exist_ok=True)
             temporary.write_text(json.dumps(entry), encoding="utf-8")

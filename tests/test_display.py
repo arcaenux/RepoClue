@@ -246,7 +246,7 @@ def test_short_plan_never_cuts_long_search_words():
 def test_short_match_gives_description_and_reason_only():
     text = shown_matches([match(need=replace(NEED, why="Because."))])
     assert "1. alice/ocr  ★ 1,234  ·  Python  ·  Active\n   OCR engine\n   Why: You use" in text
-    assert "https://" not in text
+    assert "https://github.com/alice/ocr" in text
     assert "Why it matters" not in text
     assert "--details" in text
 

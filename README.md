@@ -150,7 +150,8 @@ repoclue browse "terminal user interface"
 
 ![A list of repos beside a preview of Textual: what it is, whether it is alive, its licence and its install command](docs/images/browse.png)
 
-Press `t` to change the colours, `enter` to open a repo in your browser and `c` to
+Three tabs at the top, Search, This project and Inspect, hold everything RepoClue does:
+press `tab` to move between them and `?` to see every key. Press `t` to change the colours, `enter` to open a repo in your browser and `c` to
 copy its `git clone` command. `repoclue match .` shows your project's suggestions on
 the same screen; add `--plain` for text.
 

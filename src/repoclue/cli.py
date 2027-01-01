@@ -24,7 +24,7 @@ from repoclue.github.auth import Token, find_token
 from repoclue.github.client import GitHubClient
 from repoclue.github.errors import GitHubError, NotFoundError
 from repoclue.matching import rank_matches
-from repoclue.messages import error_message
+from repoclue.messages import error_message, not_found_message
 from repoclue.needs import MAX_SEARCHES, Need, RuleError, find_needs, guess_needs, load_rules
 from repoclue.project_scan import ProjectProfile, scan_project
 from repoclue.repo_report import build_report, has_doubtful_stars, parse_repo
@@ -247,13 +247,6 @@ def run_search(args: argparse.Namespace) -> None:
             limit=args.limit,
         )
     format_results(result)
-
-
-def not_found_message(owner: str, name: str, token: Token | None) -> str:
-    message = f"There is no public repo called {owner}/{name} on GitHub. Check the spelling."
-    if token is None:
-        message += " If it is private, set GH_TOKEN to a token that can see it."
-    return message
 
 
 def run_inspect(args: argparse.Namespace) -> None:

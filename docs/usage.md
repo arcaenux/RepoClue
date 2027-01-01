@@ -272,12 +272,22 @@ repoclue match .               # your project's suggestions on the same screen
 | `x` | drop the chosen one |
 | `e` | change its words |
 | `a` | add something you need |
-| `/` | leave the project and search GitHub yourself |
 
-From the results, `esc` goes back to the words. On the start screen, `enter` with
-nothing typed does the same as `repoclue match .`.
+From the results, `esc` goes back to the words.
 
-Everywhere else:
+Three tabs at the top hold everything RepoClue can do, so you never have to leave to
+run another command:
+
+| Tab | What it is for | Same as |
+|---|---|---|
+| `1` Search | look for repos by words | `repoclue browse` |
+| `2` This project | repos that could help the project in this folder | `repoclue match .` |
+| `3` Inspect | explain one repo, by name or link | `repoclue inspect` |
+
+`tab` goes to the next one, even while you are typing, and `shift+tab` goes back. You
+can also press the number or click. Each tab keeps its place while you visit another.
+
+The other keys:
 
 In a script, a pipe or a redirect there is no screen to draw on, so `match` prints
 text and `repoclue` on its own prints short help.
@@ -289,9 +299,10 @@ text and `repoclue` on its own prints short help.
 | `c` | copy its `git clone` command |
 | `space` | read further down the preview, then back to the top |
 | `l` (or click a language) | show one language only; asks GitHub nothing |
-| `m` | load 30 more (`browse` only; GitHub stops at 1,000) |
+| `m` | load 30 more search results (GitHub stops at 1,000) |
 | `/` | search GitHub for something else; `esc` goes back |
 | `r` | try again after a problem |
+| `?` | show every key (`f1` while typing) |
 | `t` | next colours: Warm dark, Warm light, Paper, Ink |
 | `q` | quit (`ctrl+q` while typing) |
 

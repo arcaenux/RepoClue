@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.2.0b4] - 2027-01-01
 
-A fourth beta: all of `match` now happens in the full-screen view.
+A fourth beta: everything RepoClue does is now in the full-screen view.
 
 ### Changed
 
@@ -19,8 +19,10 @@ A fourth beta: all of `match` now happens in the full-screen view.
 
 ### Added
 
-- On the start screen, pressing Enter with nothing typed finds repos for the folder you
-  are in.
+- Three tabs, always in view: Search, This project and Inspect. Press `tab` (even while
+  typing), `1`, `2` or `3`, or click. Each tab keeps its place while you visit another.
+- Inspect a repo on the screen by typing `owner/name` or pasting its link.
+- `?` shows every key.
 
 ## [0.2.0b3] - 2027-01-01
 

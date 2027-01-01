@@ -55,7 +55,7 @@ def test_match_ui_yes_is_already_approved(capsys, opened, tmp_path):
 
 def test_repoclue_alone_opens_the_screen(capsys, opened):
     _, out, _ = run(capsys)
-    assert len(opened) == 1 and opened[0].project is None
+    assert len(opened) == 1 and opened[0].tab == "search"
     assert out == ""
 
 

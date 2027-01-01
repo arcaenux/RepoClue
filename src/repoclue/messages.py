@@ -52,6 +52,13 @@ def bad_token_message(token: Token | None) -> str:
     return f"GitHub rejected the token from {token.source}. {fix}"
 
 
+def not_found_message(owner: str, name: str, token: Token | None) -> str:
+    message = f"There is no public repo called {owner}/{name} on GitHub. Check the spelling."
+    if token is None:
+        message += " If it is private, set GH_TOKEN to a token that can see it."
+    return message
+
+
 def error_message(error: Exception, token: Token | None, now: datetime | None = None) -> str | None:
     """A clear message for an expected problem; None means it is a bug, so let it show."""
     if isinstance(error, RateLimitError):

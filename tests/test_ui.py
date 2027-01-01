@@ -9,7 +9,7 @@ import pytest
 from textual.widgets import Input, Static
 
 from repoclue import themes, ui
-from repoclue.github.errors import BadTokenError, NetworkError, RateLimitError
+from repoclue.github.errors import BadTokenError, NetworkError, NotFoundError, RateLimitError
 from repoclue.needs import load_rules
 from repoclue.ui import Browser, PlanList, Project, RepoList
 from tests.test_match_cli import OCR_RESULT, make_project, scanned_project
@@ -49,6 +49,14 @@ class FakeClient:
         page = options.get("page", 1)
         items = self.pages[page - 1] if page <= len(self.pages) else []
         return {"total_count": self.total, "items": items}
+
+    def get_repository(self, owner, name):
+        self.searches.append((f"{owner}/{name}", {}))
+        if self.wait_for:
+            self.wait_for.wait(5)
+        if self.search_error:
+            raise self.search_error
+        return repo(name)
 
     def get_readme(self, owner, name):
         self.readmes.append(f"{owner}/{name}")
@@ -556,17 +564,20 @@ async def test_slash_leaves_the_project_and_searches_github(tmp_path):
         await until(pilot, lambda: app.planning)
         await pilot.press("slash", *"tea", "enter")
         await until(pilot, lambda: app.shown)
-        assert names(app) == ["a"] and app.project is None
+        assert names(app) == ["a"] and app.tab == "search"
     assert [words for words, _ in client.searches] == ["tea"]
 
 
-async def test_enter_on_an_empty_start_reads_this_folder(monkeypatch, tmp_path):
+async def test_tab_from_the_start_reads_this_folder(monkeypatch, tmp_path):
     monkeypatch.chdir(scanned_project(tmp_path))
     client = MatchClient()
     app = Browser(client)
     async with app.run_test(size=(104, 32)) as pilot:
-        assert "scanbox" in screen(app)
-        await pilot.press("enter")
+        text = screen(app)
+        assert "scanbox" in text
+        for label in ("1 Search", "2 This project", "3 Inspect", "? help"):
+            assert label in text
+        await pilot.press("tab")  # the cursor is in the search box: tab still works
         await until(pilot, lambda: app.planning)
         assert "pdf ocr" in planned(app)
     assert client.searches == []
@@ -654,3 +665,133 @@ async def test_keys_pressed_while_the_project_is_read_do_no_harm(monkeypatch, tm
         await until(pilot, lambda: app.planning)
         assert "pdf ocr" in planned(app)
     assert client.searches == []
+
+
+# --- Tabs, inspect and help --------------------------------------------------------
+
+
+async def test_each_tab_keeps_its_place(tmp_path):
+    client = FakeClient([[repo("a"), repo("b", "Go"), repo("c")]])
+    app = match_app(client, scanned_project(tmp_path))
+    async with app.run_test(size=(104, 32)) as pilot:
+        await until(pilot, lambda: app.planning)
+        await pilot.press("x")
+        plan = planned(app)
+        await pilot.press("1", *"tea", "enter")
+        await until(pilot, lambda: app.shown)
+        await pilot.press("l", "down")  # only Python, second row
+        assert app.chosen().full_name == "owner/c"
+        await pilot.press("2")
+        assert app.planning and planned(app) == plan
+        assert app.query_one(PlanList).has_focus
+        await pilot.press("3")
+        assert "Type a repo's name" in screen(app) and app.typing
+        await pilot.press("shift+tab", "shift+tab")
+        assert names(app) == ["a", "c"]
+        assert app.chosen().full_name == "owner/c"
+        assert app.query_one(Input).value == "tea"
+    assert len(client.searches) == 1  # coming back asks GitHub nothing
+
+
+async def test_a_project_s_results_are_still_there_after_a_search(tmp_path):
+    client = MatchClient()
+    app = match_app(client, scanned_project(tmp_path))
+    async with app.run_test() as pilot:
+        await until(pilot, lambda: app.planning)
+        await pilot.press("enter")
+        await until(pilot, lambda: app.shown)
+        sent = len(client.searches)
+        await pilot.press("tab", "tab", "tab")
+        assert names(app) == ["ocrmypdf"]
+        await pilot.press("escape")
+        assert app.planning
+    assert len(client.searches) == sent
+
+
+async def test_leaving_during_a_search_finishes_it_on_return():
+    client = FakeClient([[repo("a")]])
+    client.wait_for = threading.Event()
+    app = Browser(client, query="slow")
+    async with app.run_test() as pilot:
+        await until(pilot, lambda: client.searches)
+        await pilot.press("3")
+        client.wait_for.set()
+        await pilot.pause(0.05)
+        assert app.items == [] and "Type a repo's name" in screen(app)
+        await pilot.press("escape", "ctrl+u", "shift+tab", "shift+tab")
+        await until(pilot, lambda: app.shown)
+        assert names(app) == ["a"]
+
+
+async def test_tabs_can_be_clicked():
+    app = Browser(FakeClient([[repo("a")]]), query="x")
+    async with app.run_test(size=(104, 32)) as pilot:
+        await until(pilot, lambda: app.shown)
+        await pilot.click("#tabs", offset=(words(app, "#tabs").index("Inspect") + 1, 0))
+        await pilot.pause()
+        assert app.tab == "inspect"
+
+
+@pytest.mark.parametrize("typed", ["owner/tea", "https://github.com/owner/tea"])
+async def test_inspect_explains_one_repo_by_name_or_link(typed):
+    client = FakeClient()
+    app = Browser(client)
+    async with app.run_test(size=(104, 32)) as pilot:
+        await pilot.press("shift+tab")
+        app.query_one(Input).value = typed
+        await pilot.press("enter")
+        await until(pilot, lambda: "owner/tea" in app.reports)
+        await pilot.pause()
+        assert "pip install tea" in screen(app)
+        await pilot.press("slash")
+        app.query_one(Input).value = "owner/milk"
+        await pilot.press("enter")
+        await until(pilot, lambda: len(app.shown) == 2)
+        assert names(app) == ["milk", "tea"]  # newest first, and none lost
+    assert client.searches == [("owner/tea", {}), ("owner/milk", {})]
+
+
+async def test_inspect_explains_bad_names_and_missing_repos():
+    client = FakeClient()
+    client.search_error = NotFoundError("no")
+    app = Browser(client)
+    async with app.run_test() as pilot:
+        await pilot.press("shift+tab", *"tea", "enter")
+        assert "not a GitHub repo" in words(app, "#status")
+        assert client.searches == []
+        app.query_one(Input).value = "owner/gone"
+        await pilot.press("enter")
+        await until(pilot, lambda: app.problem)
+        assert "There is no public repo called owner/gone" in words(app, "#message")
+
+
+async def test_help_covers_the_page_and_its_keys_do_nothing(monkeypatch):
+    copied = []
+    monkeypatch.setattr(ui.clipboard, "copy", lambda text: copied.append(text) or True)
+    app = Browser(FakeClient([[repo("a"), repo("b")]]), query="x")
+    async with app.run_test(size=(80, 24)) as pilot:
+        await until(pilot, lambda: app.shown)
+        await pilot.press("question_mark")
+        await pilot.pause()
+        text = screen(app)
+        assert "next tab, even while typing" in text and "quit (ctrl+q" in text
+        await pilot.press("c", "l", "down", "enter")
+        await pilot.press("escape")
+        assert app.query_one(RepoList).has_focus
+        assert app.chosen().full_name == "owner/a"
+        await pilot.press("slash", "f1")
+        assert app.helping
+        await pilot.press("f1")
+        assert app.typing
+    assert copied == []
+
+
+@pytest.mark.parametrize("width", [80, 104])
+async def test_keys_stay_on_one_line_on_every_tab(tmp_path, width):
+    app = match_app(MatchClient(), scanned_project(tmp_path))
+    async with app.run_test(size=(width, 24)) as pilot:
+        await until(pilot, lambda: app.planning)
+        for key in ("down", "e", "escape", "3", "tab", "question_mark"):
+            await pilot.press(key)
+            await pilot.pause()
+            assert app.query_one("#keys").size.height == 1, key

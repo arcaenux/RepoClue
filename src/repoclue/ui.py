@@ -1,7 +1,8 @@
 """The full-screen view: a list of repos beside a preview of the chosen one.
 
-`repoclue browse` fills the list by searching. `repoclue match` reads a project,
-shows the words it would search for, and searches only once the user agrees. Every
+It has three tabs, one for each thing RepoClue does: Search (`repoclue browse`), This
+project (`repoclue match`) and Inspect. Each keeps its place while you visit another.
+The project tab shows the words it would search for, and searches only once the user agrees. Every
 wait happens on another thread, so the screen always answers the keyboard. Text from
 GitHub goes through clean_text() and is drawn as plain text, never as markup.
 """
@@ -24,6 +25,7 @@ from rich.table import Table
 from rich.text import Text
 from textual import events, work
 from textual.app import App, ComposeResult
+from textual.binding import Binding
 from textual.color import Color
 from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.theme import Theme
@@ -43,9 +45,9 @@ from repoclue.display import (
 )
 from repoclue.github.auth import Token
 from repoclue.github.client import GitHubClient
-from repoclue.github.errors import RateLimitError
+from repoclue.github.errors import NotFoundError, RateLimitError
 from repoclue.matching import rank_matches
-from repoclue.messages import error_message
+from repoclue.messages import error_message, not_found_message
 from repoclue.needs import (
     MAX_SEARCHES,
     USER_NEED,
@@ -107,7 +109,42 @@ class Project:
     approved: bool = False  # --yes: search without asking, with fewer, safer guesses
 
 
-# What `match` is showing. Browsing has no stage: it is always the list or a message.
+SEARCH, PROJECT, INSPECT = "search", "project", "inspect"
+TABS = {SEARCH: "Search", PROJECT: "This project", INSPECT: "Inspect"}
+# What each tab gets back when you return to it, and what it starts with.
+KEPT: dict[str, Any] = {
+    "items": (),
+    "language": "",  # the filter; "" shows every language
+    "search_text": "",
+    "total": 0,
+    "asked_for": 0,  # repos requested so far, including repeats
+    "page": 0,
+    "busy": False,
+    "problem": "",  # why the whole search failed, if it did
+    "said": "",
+}
+
+HELP = (
+    ("Search", "Look for repos by words. Rest on one to read about it."),
+    ("This project", "Repos that could help the project in this folder."),
+    ("Inspect", "Everything about one repo you already know the name of."),
+    ("", ""),
+    ("tab", "next tab, even while typing (shift+tab goes back)"),
+    ("1  2  3", "go straight to a tab"),
+    ("enter", "open the repo in your browser"),
+    ("c", "copy its git clone command"),
+    ("space", "read further down the preview"),
+    ("l", "show one language only"),
+    ("m", "load more search results"),
+    ("/", "type a new search"),
+    ("x  e  a", "drop, change or add a search for your project"),
+    ("esc", "go back a step"),
+    ("r", "try again after a problem"),
+    ("t", "change the colours"),
+    ("q", "quit (ctrl+q while typing)"),
+)
+
+# Where the project tab has got to. The other tabs show a list or a message.
 READING, PLAN, RESULTS = "reading", "plan", "results"
 
 
@@ -193,6 +230,10 @@ class Browser(App[None]):
     ALLOW_SELECT = False
     CSS = """
     Screen { background: $background; color: $foreground; }
+    #tabs-line { height: 1; margin: 0 2; }
+    #tabs { width: 1fr; }
+    #help-key { width: auto; }
+    #help { width: 100%; height: 1fr; padding: 1 4; }
     #top { height: 1; margin: 1 2 0 2; }
     #prompt { width: auto; color: $accent; text-style: bold; }
     #query {
@@ -252,6 +293,14 @@ class Browser(App[None]):
     """
 
     BINDINGS: ClassVar = [
+        # Priority, so they work while typing and before Textual's own use of tab.
+        Binding("tab", "next_tab(1)", "Next tab", priority=True),
+        Binding("shift+tab", "next_tab(-1)", "Previous tab", priority=True),
+        Binding("f1", "help", "Help", priority=True),
+        ("1", "go('search')", "Search"),
+        ("2", "go('project')", "This project"),
+        ("3", "go('inspect')", "Inspect"),
+        ("question_mark", "help", "Help"),
         ("slash", "search", "Search"),
         ("escape", "back", "Back to the list"),
         ("c", "copy_clone", "Copy clone command"),
@@ -280,12 +329,18 @@ class Browser(App[None]):
         super().__init__()
         self.client = client
         self.token = token
-        self.search_text = query.strip()
         self.search_language = language
         self.min_stars = min_stars
+        self.project = project or Project(Path.cwd(), [])
+        self.tab = PROJECT if project else SEARCH
+        self.kept: dict[str, dict[str, Any]] = {}  # the tabs that are not showing
+        self.helping = False
+        for name, value in KEPT.items():
+            setattr(self, name, value)
         self.items: list[Item] = []
-        self.project = project
-        self.stage = READING  # only means something when there is a project
+        self.shown: list[Item] = []  # the rows after the language filter
+        self.search_text = query.strip()
+        self.stage = READING  # the project tab only
         self.profile: ProjectProfile | None = None
         self.guesses: list[Need] = []  # the first MAX_SEARCHES are shown, and searched
         self.searches_done = 0
@@ -293,14 +348,6 @@ class Browser(App[None]):
         self.symbols = PLAIN_SYMBOLS if plain else SYMBOLS
         # what_it_is() and who_it_is_for() ask this which symbols are safe to use.
         self._encoding = io.TextIOWrapper(io.BytesIO(), encoding="ascii" if plain else "utf-8")
-
-        self.shown: list[Item] = self.items  # the rows after the language filter
-        self.language = ""  # the filter; "" shows every language
-        self.total = len(self.items)
-        self.asked_for = 0  # repos requested so far, including repeats
-        self.page = 0
-        self.busy = False
-        self.problem = ""  # why the whole search failed, if it did
         self.reports: dict[str, RepoReport] = {}  # previews already fetched
         self.preview_problem: dict[str, str] = {}
         self.limit_error: RateLimitError | None = None
@@ -326,7 +373,7 @@ class Browser(App[None]):
 
     @property
     def planning(self) -> bool:
-        return self.project is not None and self.stage == PLAN
+        return self.tab == PROJECT and self.stage == PLAN
 
     @property
     def typing(self) -> bool:
@@ -352,6 +399,9 @@ class Browser(App[None]):
         }
 
     def compose(self) -> ComposeResult:
+        with Horizontal(id="tabs-line"):
+            yield Clickable(id="tabs")
+            yield Clickable(id="help-key")
         with Horizontal(id="top"):
             yield Static(id="prompt")
             yield Static(id="title")
@@ -359,6 +409,7 @@ class Browser(App[None]):
             yield Static(id="count")
         yield Clickable(id="languages")
         yield Static(id="message")
+        yield Static(id="help")
         with Vertical(id="plan-page"):
             yield Static(id="plan-head")
             yield PlanList(id="plan")
@@ -371,7 +422,7 @@ class Browser(App[None]):
 
     def on_mount(self) -> None:
         self.theme_changed_signal.subscribe(self, lambda _: self.draw())
-        if self.project:
+        if self.tab == PROJECT:
             self.read_project()
         elif self.search_text:
             self.start_search()
@@ -396,10 +447,15 @@ class Browser(App[None]):
 
     def draw(self) -> None:
         """Redraw everything from what is known now."""
-        has_list = bool(self.shown) and not self.planning
+        self.draw_tabs()
+        planning = self.planning and not self.helping
+        has_list = bool(self.shown) and not self.planning and not self.helping
         self.query_one("#mid").display = has_list
-        self.query_one("#plan-page").display = self.planning
-        self.query_one("#message").display = not has_list and not self.planning
+        self.query_one("#plan-page").display = planning
+        self.query_one("#message").display = not (has_list or planning or self.helping)
+        self.query_one("#help").display = self.helping
+        self.query_one("#top").display = not self.helping
+        self.query_one("#languages").display = not self.helping
         self.draw_top()
         self.query_one("#message", Static).update(self.message_text())
         self.draw_languages()
@@ -408,36 +464,65 @@ class Browser(App[None]):
         self.draw_preview()
         self.draw_keys()
 
+    def draw_tabs(self) -> None:
+        """Every place you can go, always in view, so nothing has to be remembered."""
+        ours, text = self.colours, Text(no_wrap=True)
+        for number, (tab, label) in enumerate(TABS.items(), 1):
+            click = Style(meta={"@click": f"app.go('{tab}')"})
+            look = f"bold underline {ours.ink}" if tab == self.tab else ours.soft
+            text.append(f"{number}", Style.parse(f"bold {ours.accent}") + click)
+            text.append(" ", click)
+            text.append(label, Style.parse(look) + click)
+            text.append("    ")
+        self.query_one("#tabs", Static).update(text)
+        click = Style(meta={"@click": "app.help"})
+        key = Text("?", Style.parse(f"bold {ours.accent}") + click)
+        key.append(" help", Style.parse(f"not bold {ours.soft}") + click)
+        self.query_one("#help-key", Static).update(key)
+
+        table = Table.grid(padding=(0, 3))
+        table.add_column(style=f"bold {ours.accent}", no_wrap=True)
+        table.add_column(style=ours.ink)
+        for name, what in HELP:
+            table.add_row(name, what)
+        self.query_one("#help", Static).update(table)
+
     def draw_top(self) -> None:
         """The first line: the search box, or the project's name when nothing is typed."""
         box = self.query_one(Input)
-        named = self.project is not None and not self.typing
+        named = self.tab == PROJECT and not self.typing
         self.query_one("#title").display = named
         box.display = not named
-        if self.project:
+        if self.tab == PROJECT:
             name = clean_text(self.project.folder.resolve().name)
             self.query_one("#title", Static).update(Text(name, no_wrap=True, overflow="ellipsis"))
             prompt = "For" if named else "Add" if self.changing is None else "Change"
             box.placeholder = "what you need, in a few words"
         else:
             prompt = self.symbols["prompt"]
-            box.placeholder = "What are you looking for?"
+            box.placeholder = (
+                "owner/name, or a GitHub link"
+                if self.tab == INSPECT
+                else "What are you looking for?"
+            )
         self.query_one("#prompt", Static).update(f"{prompt} ")
         self.query_one("#count", Static).update(self.count_text())
 
     def count_text(self) -> str:
-        if not self.items:
+        if not self.items or self.tab == INSPECT:
             return ""
-        if self.project:
+        if self.tab == PROJECT:
             return "1 suggestion" if len(self.items) == 1 else f"{len(self.items)} suggestions"
         return f"{len(self.items)} of {self.total:,} repos"
 
     def message_text(self) -> Text:
         """What fills the screen when there is no list: waiting, a problem, or nothing found."""
         ours, text = self.colours, Text()
-        if self.project and self.stage == READING:
+        if self.tab == PROJECT and self.stage == READING:
             text.append("Reading your project on this computer", ours.ink)
-        elif self.project and self.busy:
+        elif self.tab == INSPECT and self.busy:
+            text.append(f"Looking up {clean_text(self.search_text)}", ours.ink)
+        elif self.tab == PROJECT and self.busy:
             text.append("Searching GitHub", ours.ink)
             for number, need in enumerate(self.guesses[:MAX_SEARCHES]):
                 done = number < self.searches_done
@@ -451,7 +536,13 @@ class Browser(App[None]):
             text.append(first, f"bold {ours.ink}")
             if rest:
                 text.append(f"\n\n{rest}", ours.soft)
-        elif self.project:
+        elif self.tab == INSPECT:
+            text.append("Type a repo's name or paste its link, and press Enter.", ours.ink)
+            text.append(
+                "\n\nFor example:\n  psf/requests\n  https://github.com/Textualize/textual",
+                ours.soft,
+            )
+        elif self.tab == PROJECT:
             text.append("Nothing strong enough to suggest.", f"bold {ours.ink}")
             text.append("\n\nPress esc to change the words, or add what you need.", ours.soft)
         elif self.page:
@@ -471,7 +562,9 @@ class Browser(App[None]):
                 ours.soft,
             )
             folder = clean_text(Path.cwd().name) or "this folder"
-            text.append("\n\nOr press Enter with nothing typed to find repos for ", ours.ink)
+            text.append("\n\nPress ", ours.ink)
+            text.append("tab", f"bold {ours.accent}")
+            text.append(" to find repos for ", ours.ink)
             text.append(folder, f"bold {ours.ink}")
             text.append(", the folder you are in.", ours.ink)
         return text
@@ -520,6 +613,8 @@ class Browser(App[None]):
         if not self.is_running:
             return
         self.stage = PLAN
+        if self.helping:
+            self.action_help()
         if project.approved and self.guesses:
             self.action_search_plan()
         else:
@@ -855,7 +950,6 @@ class Browser(App[None]):
     # --- Searching ----------------------------------------------------------------
 
     def start_search(self) -> None:
-        self.project = None
         self.items, self.shown, self.language = [], [], ""
         self.total = self.asked_for = self.page = 0
         self.problem = ""
@@ -918,45 +1012,88 @@ class Browser(App[None]):
 
     def more_to_load(self) -> bool:
         most = min(self.total, MOST_RESULTS - MOST_RESULTS % PAGE_SIZE)
-        return self.project is None and bool(self.items) and self.asked_for < most
+        return self.tab == SEARCH and bool(self.items) and self.asked_for < most
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         words = event.value.strip()
-        if self.project:
+        if self.tab == PROJECT:
             row = self.changing
             count = len(self.guesses[:MAX_SEARCHES])
             self.change_plan(words if row is None else f"{row + 1}: {words}", row or count)
             return
-        if not words and not self.page and not self.items and not self.problem:
-            try:
-                rules = load_rules()
-            except RuleError as error:
-                self.say(f"RepoClue's rules file has a mistake: {error}")
-                return
-            self.project = Project(Path.cwd(), rules)
-            self.read_project()
-            return
         if not words:
             self.say("Type a word or two first.")
             return
+        if self.tab == INSPECT:
+            self.look_up(words)
+            return
         self.search_text = words
         self.start_search()
+
+    # --- Inspecting one repo ---------------------------------------------------------
+
+    def look_up(self, words: str) -> None:
+        try:
+            parse_repo(words)
+        except ValueError as error:  # nothing has been sent
+            self.say(self.explain(error).removeprefix("Error: "))
+            return
+        self.search_text = words
+        self.problem = ""
+        self.say("")
+        self.fetch_repo()
+
+    @work(exclusive=True, group="search")
+    async def fetch_repo(self) -> None:
+        """Find one repo and put it at the top of the ones already looked up."""
+        owner, name = parse_repo(self.search_text)
+        self.busy = True
+        self.draw()
+        try:
+            repo = await in_background(lambda: self.client.get_repository(owner, name))
+        except Exception as error:
+            if not self.is_running:
+                return
+            self.busy = False
+            if isinstance(error, NotFoundError):
+                message = not_found_message(owner, name, self.token)
+            else:
+                message = self.explain(error)
+            if self.items:
+                self.say(message.partition("\n")[0])
+            else:
+                self.problem = message
+            self.draw()
+            return
+        if not self.is_running:
+            return
+        self.busy = False
+        item = Item(repo)
+        self.items = [item, *(i for i in self.items if i.full_name != item.full_name)]
+        self.language = ""
+        self.query_one(Input).value = item.full_name
+        self.query_one(RepoList).focus()
+        self.fill_list(keep=item.full_name)
 
     # --- Keys ----------------------------------------------------------------------
 
     def say(self, text: str) -> None:
         """One line above the keys: what just happened."""
+        self.said = text
         self.query_one("#status", Static).update(Text(text))
 
     def draw_keys(self) -> None:
         roomy = self.size.width >= WIDE
-        if self.typing:
-            does = "search" if not self.project else "save" if self.guesses else "add"
+        if self.helping:
+            keys = [("esc", "close help", "help"), ("t", "colour", "next_theme")]
+        elif self.typing:
+            does = {SEARCH: "search", INSPECT: "look it up"}.get(
+                self.tab, "save" if self.guesses else "add"
+            )
             keys = [("enter", does, "submit_search")]
-            if self.guesses if self.project else self.items:
+            if self.guesses if self.tab == PROJECT else self.items:
                 keys.append(("esc", "back to the list", "back"))
-            elif self.project:
-                keys.append(("esc", "search GitHub instead", "back"))
+            keys.append(("tab", "next tab", "next_tab(1)"))
             keys.append(("ctrl+q", "quit", "quit"))
         elif self.planning:
             keys = [
@@ -964,7 +1101,7 @@ class Browser(App[None]):
                 ("x", "drop", "drop_need"),
                 ("e", "change", "change_need"),
                 ("a", "add", "add_need"),
-                ("/", "search GitHub" if roomy else "browse", "search"),
+                ("tab", "next tab", "next_tab(1)"),
                 ("t", "colour", "next_theme"),
                 ("q", "quit", "quit"),
             ]
@@ -977,16 +1114,17 @@ class Browser(App[None]):
             ]
             if self.more_to_load():
                 keys.append(("m", "more", "load_more"))
-            if self.project:
+            if self.tab == PROJECT:
                 keys.append(("esc", "words", "back"))
-            if roomy or not self.project:  # otherwise it is one esc away
-                keys.append(("/", "search", "search"))
+            else:
+                keys.append(("/", "search" if self.tab == SEARCH else "type", "search"))
             keys += [("t", "colour", "next_theme"), ("q", "quit", "quit")]
         else:
             keys = [("r", "try again", "try_again")] if self.problem else []
-            if self.project and self.stage == RESULTS:
+            if self.tab != PROJECT:
+                keys.append(("/", "search" if self.tab == SEARCH else "type", "search"))
+            elif self.stage == RESULTS:
                 keys.append(("esc", "change the words", "back"))
-            keys.append(("/", "search", "search"))
             keys += [("t", "colour", "next_theme"), ("q", "quit", "quit")]
         ours, text = self.colours, Text()
         room = self.size.width - 4
@@ -1002,24 +1140,88 @@ class Browser(App[None]):
     async def action_submit_search(self) -> None:
         await self.query_one(Input).action_submit()
 
-    def action_search(self) -> None:
-        """Put the cursor in the search box, leaving the project if one is open."""
-        box = self.query_one(Input)
-        if self.project:
-            self.workers.cancel_group(self, "search")
-            self.workers.cancel_group(self, "details")
-            self.project, self.busy, self.problem = None, False, ""
-            self.items, self.shown, self.language, self.page = [], [], "", 0
-            self.say("")
-            box.value = self.search_text
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        """While help covers the page, its keys must not act on what is underneath."""
+        allowed = ("help", "back", "quit", "next_theme", "next_tab", "go")
+        return not self.helping or action in allowed
+
+    def action_help(self) -> None:
+        self.helping = not self.helping
+        if self.helping:
+            self._focus_before_help = self.focused
+            self.screen.set_focus(None)
+        self.draw()
+        if not self.helping and self._focus_before_help is not None:
+            self._focus_before_help.focus()
+
+    def action_next_tab(self, step: int) -> None:
+        names = list(TABS)
+        self.action_go(names[(names.index(self.tab) + step) % len(names)])
+
+    def action_go(self, tab: str) -> None:
+        """Switch tab, keeping this one's place for when you return."""
+        if self.helping:
+            self.action_help()
+        if tab == self.tab:
+            return
+        if tab == PROJECT and not self.project.rules:
+            try:
+                self.project = Project(Path.cwd(), load_rules())
+            except RuleError as error:
+                self.say(f"RepoClue's rules file has a mistake: {error}")
+                return
+        self.workers.cancel_group(self, "search")
+        self.workers.cancel_group(self, "details")
+        chosen = self.chosen()
+        self.kept[self.tab] = {name: getattr(self, name) for name in KEPT}
+        self.kept[self.tab]["keep"] = chosen.full_name if chosen else ""
+
+        self.tab = tab
+        place = self.kept.pop(tab, {})
+        for name, value in KEPT.items():
+            setattr(self, name, place.get(name, value))
+        self.items = list(self.items)
+        self.shown = []
+        self.changing = None
+        self.query_one(RepoList).clear_options()
+        self.query_one(Input).value = self.search_text if tab != PROJECT else ""
+        self.say(self.said)
+        was_busy, self.busy = self.busy, False
+        if tab == PROJECT and self.stage == READING:
+            self.read_project()
+        elif tab == PROJECT and was_busy:
+            self.action_search_plan()
+        elif tab == PROJECT and self.stage == PLAN:
+            self.show_plan(self.query_one(PlanList).highlighted or 0)
+        elif self.items or tab == PROJECT:
+            self.query_one(RepoList).focus()
+            self.fill_list(keep=place.get("keep", ""))
+        else:
             self.draw()
-        box.display = True
+            self.focus_box()
+        # A request that was cut short by leaving starts again.
+        if was_busy and tab == SEARCH:
+            self.fetch_page()
+        elif was_busy and tab == INSPECT:
+            self.fetch_repo()
+
+    def focus_box(self) -> None:
+        box = self.query_one(Input)
+        box.display = True  # a hidden box cannot be given the keyboard
         box.focus()
         box.select_all()
 
+    def action_search(self) -> None:
+        """`/`: type again here, or on the search tab if this is the project's."""
+        if self.tab == PROJECT:
+            self.action_go(SEARCH)
+        self.focus_box()
+
     def action_back(self) -> None:
         """One step back: from typing to the list, or from a project's repos to its words."""
-        if self.project is None:
+        if self.helping:
+            self.action_help()
+        elif self.tab != PROJECT:
             if self.shown:
                 self.query_one(Input).value = self.search_text
                 self.query_one(RepoList).focus()
@@ -1065,14 +1267,16 @@ class Browser(App[None]):
         if self.more_to_load():
             self.say("Loading more")
             self.fetch_page()
-        elif self.project is None and self.items:
+        elif self.tab == SEARCH and self.items:
             self.say("That is everything GitHub will show for this search.")
 
     def action_try_again(self) -> None:
         item = self.chosen()
         if self.problem and not self.busy:
-            if self.project:
+            if self.tab == PROJECT:
                 self.action_search_plan()
+            elif self.tab == INSPECT:
+                self.look_up(self.search_text)
             else:
                 self.start_search()
         elif item and item.full_name in self.preview_problem:

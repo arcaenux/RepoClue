@@ -48,7 +48,7 @@ src/repoclue/
 │   ├── needs.toml    # readable rules: project facts -> GitHub searches
 │   └── subjects.toml # everyday subjects a README can be about
 ├── messages.py       # a clear message for each kind of error
-├── ui.py             # the full-screen view (browse, match --ui)
+├── ui.py             # the full-screen view (browse, match)
 ├── themes.py         # its colours, and remembering the chosen ones
 ├── clipboard.py      # copies the clone command
 ├── text.py           # makes text from GitHub safe for the terminal

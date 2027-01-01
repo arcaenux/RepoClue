@@ -52,9 +52,10 @@ Try:
   repoclue search "static site generator" --language go
   repoclue search "pdf parser" --language python --min-stars 500
   repoclue inspect psf/requests
-  repoclue match .
-  repoclue browse "web scraper"
+  repoclue match .                 repos that could help your project
+  repoclue browse "web scraper"    search full screen
 
+On its own, repoclue opens the full screen.
 More options: add --help to any command, e.g. repoclue match --help
 """
 
@@ -140,10 +141,16 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="show more: what was read, full reasons and why each repo matters",
     )
-    match.add_argument(
+    look = match.add_mutually_exclusive_group()
+    look.add_argument(
+        "--plain",
+        action="store_true",
+        help="print the results as text instead of opening the full screen",
+    )
+    look.add_argument(
         "--ui",
         action="store_true",
-        help="show the results full screen, with a preview of each repo",
+        help="always use the full screen (the usual choice, except with --yes or --details)",
     )
     match.add_argument(
         "--refresh",
@@ -319,9 +326,21 @@ def choose_needs(guesses: list[Need], profile: ProjectProfile, details: bool = F
             print(f"\n{clean_text(note)}")
 
 
+def has_screen() -> bool:
+    """True if a person is at a real terminal, not a file, a pipe or another program."""
+    return sys.stdin.isatty() and sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
+
+
+def wants_screen(args: argparse.Namespace) -> bool:
+    """Whether `match` opens the full screen. Asking for text or a script's `--yes` says no."""
+    if args.ui:
+        return True
+    return has_screen() and not (args.plain or args.yes or args.details)
+
+
 def need_screen() -> None:
     """Stop with a clear message if there is no real terminal to draw on."""
-    if sys.stdin.isatty() and sys.stdout.isatty():
+    if has_screen():
         return
     message = "The full-screen view needs a real terminal; it cannot be piped or redirected."
     if sys.platform == "win32" and os.environ.get("MSYSTEM"):
@@ -393,7 +412,7 @@ def run_match(args: argparse.Namespace) -> None:
     matches = rank_matches(profile, searches)
     found = {r.get("full_name"): r for _, repos in searches for r in repos if isinstance(r, dict)}
     left_out = sum(has_doubtful_stars(repo) for repo in found.values())
-    if args.ui and matches:
+    if wants_screen(args) and matches:
         from repoclue.ui import Browser, Item
 
         with make_client(token, args.refresh) as client:
@@ -414,8 +433,10 @@ def main(argv: list[str] | None = None) -> None:
     use_safe_output()
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
-        print(SHORT_HELP, end="")
-        return
+        if not has_screen():
+            print(SHORT_HELP, end="")
+            return
+        argv = ["browse"]
     args = parse_args(argv)
     if args.command == "search":
         run_search(args)

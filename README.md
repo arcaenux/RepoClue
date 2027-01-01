@@ -10,7 +10,7 @@ a glance, right from your terminal.
 
 ![RepoClue looks at its own project, shows the words it would search for, then lists five repos with a reason for each](docs/images/match.gif)
 
-*A real run on RepoClue's own code: `repoclue match . --ui`.*
+*A real run on RepoClue's own code: `repoclue match .`*
 
 ## Why
 
@@ -29,6 +29,13 @@ pipx install git+https://github.com/arcaenux/RepoClue.git
 environment. You need Python 3.11 or newer and Git.
 
 ## Try it
+
+```bash
+repoclue            # full screen: type what you are looking for
+repoclue match .    # repos that could help the project in this folder
+```
+
+For quick answers as plain text, use `search`:
 
 ```bash
 repoclue search "web scraper"
@@ -144,8 +151,8 @@ repoclue browse "terminal user interface"
 ![A list of repos beside a preview of Textual: what it is, whether it is alive, its licence and its install command](docs/images/browse.png)
 
 Press `t` to change the colours, `enter` to open a repo in your browser and `c` to
-copy its `git clone` command. `repoclue match . --ui` shows your project's
-suggestions on the same screen.
+copy its `git clone` command. `repoclue match .` shows your project's suggestions on
+the same screen; add `--plain` for text.
 
 ## Using a GitHub token (optional)
 

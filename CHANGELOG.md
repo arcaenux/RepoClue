@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0b3] - 2027-01-01
+
+A third beta: the full-screen view now opens by default.
+
+### Added
+
+- `repoclue match --plain` prints the results as text.
+
+### Changed
+
+- `repoclue` on its own opens the full screen instead of printing short help. The full
+  help is still `repoclue --help`.
+- `repoclue match` opens the full screen once you agree to the search words. With
+  `--yes` or `--details`, or in a script or pipe, it prints text as before.
+
 ## [0.2.0b2] - 2027-01-01
 
 A second beta, with a full-screen view. `match` still guesses wrong often: when we
@@ -95,7 +110,8 @@ guess first and can drop or change it before anything is sent.
 - Print each repository's full name, star count, description, and URL.
 - Show a clear message and exit with code 1 for empty queries, GitHub API errors, rate limits, and network failures.
 
-[Unreleased]: https://github.com/arcaenux/RepoClue/compare/v0.2.0b2...HEAD
+[Unreleased]: https://github.com/arcaenux/RepoClue/compare/v0.2.0b3...HEAD
+[0.2.0b3]: https://github.com/arcaenux/RepoClue/compare/v0.2.0b2...v0.2.0b3
 [0.2.0b2]: https://github.com/arcaenux/RepoClue/compare/v0.2.0b1...v0.2.0b2
 [0.2.0b1]: https://github.com/arcaenux/RepoClue/compare/v0.1.0...v0.2.0b1
 [0.1.0]: https://github.com/arcaenux/RepoClue/releases/tag/v0.1.0

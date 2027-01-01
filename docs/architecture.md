@@ -123,6 +123,16 @@ ui.py    fetch_details()       rest 0.35 seconds on a repo? fetch its README;
 repo_report.py build_report()  README -> what, who for, how to start
 ```
 
+`match` uses the same screen, with two steps in front:
+
+```
+ui.py    scan()                read the folder on another thread; guess the needs
+ui.py    draw_plan()           show the exact words; x, e and a go through
+                               choose.py read_answer(), as the text question does
+ui.py    fetch_matches()       only after Enter: one search per need, then
+                               matching.py rank_matches() picks the best few
+```
+
 ## Decisions
 
 - **The screen never waits.** Every request runs on its own daemon thread, so keys

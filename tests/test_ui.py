@@ -10,7 +10,9 @@ from textual.widgets import Input, Static
 
 from repoclue import themes, ui
 from repoclue.github.errors import BadTokenError, NetworkError, RateLimitError
-from repoclue.ui import Browser, Item, RepoList
+from repoclue.needs import load_rules
+from repoclue.ui import Browser, PlanList, Project, RepoList
+from tests.test_match_cli import OCR_RESULT, make_project, scanned_project
 
 
 def repo(name, language="Python", **changes):
@@ -44,7 +46,7 @@ class FakeClient:
             self.wait_for.wait(5)
         if self.search_error:
             raise self.search_error
-        page = options["page"]
+        page = options.get("page", 1)
         items = self.pages[page - 1] if page <= len(self.pages) else []
         return {"total_count": self.total, "items": items}
 
@@ -196,8 +198,6 @@ async def test_no_topic_starts_with_typing():
     async with app.run_test() as pilot:
         assert app.query_one(Input).has_focus
         assert "Type a few words" in screen(app)
-        await pilot.press("enter")
-        assert client.searches == []
         await pilot.press("q", "t", "enter")  # letters are typed, not treated as keys
         await until(pilot, lambda: app.shown)
         assert app.query_one(RepoList).has_focus
@@ -357,8 +357,9 @@ async def test_a_strange_repo_name_is_never_opened_or_copied(monkeypatch, bad):
     used = []
     monkeypatch.setattr(ui.webbrowser, "open", used.append)
     monkeypatch.setattr(ui.clipboard, "copy", used.append)
-    app = Browser(FakeClient(), items=[Item(repo("a", full_name=bad))])
+    app = Browser(FakeClient([[repo("a", full_name=bad)]]), query="x")
     async with app.run_test() as pilot:
+        await until(pilot, lambda: app.shown)
         await pilot.press("enter", "c")
         await pilot.pause(0.05)
         assert "not a GitHub repo" in words(app, "#status")
@@ -402,20 +403,185 @@ async def test_doubtful_stars_are_flagged():
         assert "Careful" in words(app, "#head")
 
 
-async def test_match_results_show_why_and_cannot_search():
-    client = FakeClient()
-    items = [Item(repo("a"), why="Your project has no tests."), Item(repo("b"))]
-    app = Browser(client, items=items, title="my-app", note="Left out 2 new repos.")
+# --- match: the plan, then the results ------------------------------------------------
+
+
+class MatchClient(FakeClient):
+    """Every search finds the same OCR repos."""
+
+    def search_repositories(self, query, **options):
+        self.searches.append((query, options))
+        if self.search_error:
+            raise self.search_error
+        return OCR_RESULT
+
+
+def match_app(client, folder, asked=(), **options):
+    return Browser(client, project=Project(folder, load_rules(), tuple(asked), **options))
+
+
+def planned(app):
+    return [need.search for need in app.guesses[:5]]
+
+
+async def test_match_shows_its_plan_on_the_screen_and_sends_nothing(tmp_path):
+    client = MatchClient()
+    app = match_app(client, scanned_project(tmp_path))
     async with app.run_test(size=(104, 32)) as pilot:
-        await until(pilot, lambda: "owner/a" in app.reports)
+        await until(pilot, lambda: app.planning)
         await pilot.pause()
         text = screen(app)
-        assert "For my-app" in text and "2 suggestions" in text
-        assert "Your project has no tests." in text
-        assert "Left out 2 new repos." in text
-        assert "search" not in words(app, "#keys")
-        await pilot.press("slash", "m")
+        for expected in ("For scanbox", "pdf ocr", "You use pypdf", "Only these words are sent"):
+            assert expected in text
+        await pilot.press("c", "m", "l", "space", "r")  # keys for the list do nothing here
     assert client.searches == []
+    assert client.readmes == []
+
+
+async def test_enter_sends_exactly_the_words_shown_then_says_why(tmp_path):
+    client = MatchClient()
+    app = match_app(client, scanned_project(tmp_path))
+    async with app.run_test(size=(104, 32)) as pilot:
+        await until(pilot, lambda: app.planning)
+        shown = planned(app)
+        await pilot.press("enter")
+        await until(pilot, lambda: "ocrmypdf/ocrmypdf" in app.reports)
+        await pilot.pause()
+        text = screen(app)
+    assert [words for words, _ in client.searches] == shown
+    assert names(app) == ["ocrmypdf"]
+    assert "Why" in text and "You use pypdf" in text and "1 suggestion" in text
+
+
+async def test_needs_can_be_dropped_changed_and_added(tmp_path):
+    client = MatchClient()
+    app = match_app(client, scanned_project(tmp_path))
+    async with app.run_test() as pilot:
+        await until(pilot, lambda: app.planning)
+        first, second, *rest = planned(app)
+        await pilot.press("x")
+        assert planned(app) == [second, *rest]
+        await pilot.press("e")
+        assert app.query_one(Input).value == second
+        await pilot.press("ctrl+u", *"chess", "enter")
+        assert planned(app) == ["chess", *rest]
+        await pilot.press("a", *"tea", "enter")
+        assert "tea" in planned(app) and "chess" in planned(app)
+        assert app.query_one(PlanList).has_focus
+        await pilot.press("a", *"no", "escape")  # esc changes nothing
+        assert "tea" in planned(app) and len(planned(app)) == len(rest) + 2
+        await pilot.press("enter")
+        await until(pilot, lambda: not app.busy and app.searches_done)
+    assert "chess" in [words for words, _ in client.searches]
+    assert first not in [words for words, _ in client.searches]
+
+
+async def test_escape_goes_back_from_the_results_to_the_words(tmp_path):
+    app = match_app(MatchClient(), scanned_project(tmp_path))
+    async with app.run_test() as pilot:
+        await until(pilot, lambda: app.planning)
+        before = planned(app)
+        await pilot.press("enter")
+        await until(pilot, lambda: app.shown)
+        await pilot.press("escape")
+        assert app.planning and planned(app) == before
+        assert "RepoClue would search" in screen(app)
+
+
+async def test_dropping_every_need_asks_what_you_need(tmp_path):
+    app = match_app(MatchClient(), scanned_project(tmp_path))
+    async with app.run_test() as pilot:
+        await until(pilot, lambda: app.planning)
+        while app.guesses:
+            await pilot.press("x")
+        await pilot.pause()
+        assert app.query_one(Input).has_focus
+        assert "What do you need?" in screen(app)
+
+
+async def test_a_folder_that_says_nothing_lets_you_type(tmp_path):
+    client = MatchClient()
+    app = match_app(client, make_project(tmp_path / "empty", {"notes.txt": "x"}))
+    async with app.run_test() as pilot:
+        await until(pilot, lambda: app.planning)
+        await pilot.pause()
+        assert "What do you need?" in screen(app)
+        await pilot.press("enter")
+        assert client.searches == []
+        await pilot.press(*"ocr", "enter", "enter")
+        await until(pilot, lambda: client.searches)
+    assert client.searches[0][0] == "ocr"
+
+
+async def test_a_limit_during_match_is_explained_and_keeps_the_plan(tmp_path):
+    client = MatchClient()
+    client.search_error = RateLimitError("slow", datetime.now(UTC) + timedelta(minutes=2))
+    app = match_app(client, scanned_project(tmp_path))
+    async with app.run_test() as pilot:
+        await until(pilot, lambda: app.planning)
+        plan = planned(app)
+        await pilot.press("enter")
+        await until(pilot, lambda: app.problem)
+        assert "Try again at" in words(app, "#message")
+        client.search_error = None
+        await pilot.press("r")
+        await until(pilot, lambda: app.shown)
+        assert planned(app) == plan
+
+
+async def test_match_with_nothing_strong_says_so(tmp_path):
+    client = FakeClient([[]])
+    app = match_app(client, scanned_project(tmp_path))
+    async with app.run_test() as pilot:
+        await until(pilot, lambda: app.planning)
+        await pilot.press("enter")
+        await until(pilot, lambda: app.searches_done and not app.busy)
+        assert "Nothing strong enough" in screen(app)
+        await pilot.press("escape")
+        assert app.planning
+
+
+async def test_yes_searches_without_asking(tmp_path):
+    client = MatchClient()
+    app = match_app(client, scanned_project(tmp_path), approved=True)
+    async with app.run_test() as pilot:
+        await until(pilot, lambda: app.shown)
+    assert client.searches
+
+
+async def test_slash_leaves_the_project_and_searches_github(tmp_path):
+    client = FakeClient([[repo("a")]])
+    app = match_app(client, scanned_project(tmp_path))
+    async with app.run_test() as pilot:
+        await until(pilot, lambda: app.planning)
+        await pilot.press("slash", *"tea", "enter")
+        await until(pilot, lambda: app.shown)
+        assert names(app) == ["a"] and app.project is None
+    assert [words for words, _ in client.searches] == ["tea"]
+
+
+async def test_enter_on_an_empty_start_reads_this_folder(monkeypatch, tmp_path):
+    monkeypatch.chdir(scanned_project(tmp_path))
+    client = MatchClient()
+    app = Browser(client)
+    async with app.run_test(size=(104, 32)) as pilot:
+        assert "scanbox" in screen(app)
+        await pilot.press("enter")
+        await until(pilot, lambda: app.planning)
+        assert "pdf ocr" in planned(app)
+    assert client.searches == []
+
+
+async def test_the_plan_fits_80_columns(tmp_path):
+    app = match_app(MatchClient(), scanned_project(tmp_path))
+    async with app.run_test(size=(80, 24)) as pilot:
+        await until(pilot, lambda: app.planning)
+        await pilot.pause()
+        assert app.query_one("#keys").size.height == 1
+        await pilot.press("enter")
+        await until(pilot, lambda: app.shown)
+        await pilot.pause()
+        assert app.query_one("#keys").size.height == 1
 
 
 async def test_colours_change_live_and_are_remembered():
@@ -471,3 +637,20 @@ async def test_space_reads_on_and_returns_to_the_top():
             if preview.scroll_offset.y == 0:
                 break
         assert preview.scroll_offset.y == 0
+
+
+async def test_keys_pressed_while_the_project_is_read_do_no_harm(monkeypatch, tmp_path):
+    gate = threading.Event()
+    real = ui.scan_project
+    monkeypatch.setattr(ui, "scan_project", lambda folder: gate.wait(5) and real(folder))
+    client = MatchClient()
+    app = match_app(client, scanned_project(tmp_path))
+    async with app.run_test(size=(104, 32)) as pilot:
+        await pilot.press("enter", "x", "a", "e", "escape", "r", "enter")
+        assert not app.typing
+        text = screen(app)
+        assert "Reading your project" in text and "For scanbox" in text
+        gate.set()
+        await until(pilot, lambda: app.planning)
+        assert "pdf ocr" in planned(app)
+    assert client.searches == []

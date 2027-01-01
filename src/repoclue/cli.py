@@ -18,8 +18,6 @@ from repoclue.display import (
     format_profile,
     format_report,
     format_results,
-    left_out_message,
-    short_reason,
     supports_unicode,
 )
 from repoclue.github.auth import Token, find_token
@@ -375,6 +373,15 @@ def run_match(args: argparse.Namespace) -> None:
         rules = load_rules()
     except RuleError as error:
         fail(f"RepoClue's rules file has a mistake: {error}")
+    if wants_screen(args):
+        from repoclue.ui import Browser, Project
+
+        token = find_token()
+        with make_client(token, args.refresh) as client:
+            project = Project(folder, rules, tuple(args.need), approved=args.yes)
+            plain = not supports_unicode(sys.stdout)
+            Browser(client, token, project=project, plain=plain).run()
+        return
     profile = scan_project(folder)
     format_profile(profile, details=args.details)
     at_keyboard = sys.stdin.isatty() and not args.yes
@@ -412,19 +419,6 @@ def run_match(args: argparse.Namespace) -> None:
     matches = rank_matches(profile, searches)
     found = {r.get("full_name"): r for _, repos in searches for r in repos if isinstance(r, dict)}
     left_out = sum(has_doubtful_stars(repo) for repo in found.values())
-    if wants_screen(args) and matches:
-        from repoclue.ui import Browser, Item
-
-        with make_client(token, args.refresh) as client:
-            Browser(
-                client,
-                token,
-                items=[Item(found[m.full_name], why=short_reason(m)) for m in matches],
-                title=folder.resolve().name,
-                note=left_out_message(left_out),
-                plain=not supports_unicode(sys.stdout),
-            ).run()
-        return
     format_matches(matches, details=args.details)
     format_left_out(left_out)
 

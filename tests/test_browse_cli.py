@@ -40,27 +40,22 @@ def test_without_a_terminal_nothing_is_sent(capsys, command):
     assert "needs a real terminal" in err
 
 
-@respx.mock
-def test_match_ui_shows_the_same_repos_with_their_reasons(capsys, opened, tmp_path):
-    respx.get(SEARCH_URL).mock(return_value=httpx.Response(200, json=OCR_RESULT))
+def test_match_hands_the_project_to_the_screen_at_once(capsys, opened, tmp_path):
+    folder = scanned_project(tmp_path)
+    _, out, _ = run(capsys, "match", str(folder), "--need", "play music")
+    project = opened[0].project
+    assert (project.folder, project.asked, project.approved) == (folder, ("play music",), False)
+    assert out == ""  # everything happens on the screen
+
+
+def test_match_ui_yes_is_already_approved(capsys, opened, tmp_path):
     run(capsys, "match", str(scanned_project(tmp_path)), "--ui", "--yes")
-    app = opened[0]
-    assert [item.full_name for item in app.items] == ["ocrmypdf/ocrmypdf"]
-    assert app.items[0].why
-    assert app.project == "scanbox" and not app.searching
-
-
-@respx.mock
-def test_match_ui_with_no_results_says_so_without_a_screen(capsys, opened, tmp_path):
-    respx.get(SEARCH_URL).mock(return_value=httpx.Response(200, json={"items": []}))
-    _, out, _ = run(capsys, "match", str(scanned_project(tmp_path)), "--ui", "--yes")
-    assert opened == []
-    assert "Nothing strong" in out
+    assert opened[0].project.approved
 
 
 def test_repoclue_alone_opens_the_screen(capsys, opened):
     _, out, _ = run(capsys)
-    assert len(opened) == 1 and opened[0].searching
+    assert len(opened) == 1 and opened[0].project is None
     assert out == ""
 
 
@@ -83,14 +78,6 @@ def test_match_opens_the_screen_unless_text_is_asked_for(
     _, out, _ = run(capsys, "match", str(scanned_project(tmp_path)), *options)
     assert len(opened) == screens
     assert ("could help" in out) == (not screens)
-
-
-@respx.mock
-def test_saying_stop_opens_nothing_and_sends_nothing(capsys, monkeypatch, opened, tmp_path):
-    monkeypatch.setattr("builtins.input", lambda _: "q")
-    _, out, _ = run(capsys, "match", str(scanned_project(tmp_path)))
-    assert opened == []
-    assert "Nothing was sent." in out
 
 
 @pytest.mark.parametrize(

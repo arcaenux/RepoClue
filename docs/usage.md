@@ -263,7 +263,21 @@ repoclue match .               # your project's suggestions on the same screen
 ```
 
 `browse` takes `--language`, `--min-stars` and `--refresh`, like `search`.
-`match` asks its usual question first, and sends nothing until you agree.
+`match` first shows the searches it would make and sends nothing until you press
+`enter`. On that page:
+
+| Key | What it does |
+|---|---|
+| `enter` | search GitHub for these words |
+| `x` | drop the chosen one |
+| `e` | change its words |
+| `a` | add something you need |
+| `/` | leave the project and search GitHub yourself |
+
+From the results, `esc` goes back to the words. On the start screen, `enter` with
+nothing typed does the same as `repoclue match .`.
+
+Everywhere else:
 
 In a script, a pipe or a redirect there is no screen to draw on, so `match` prints
 text and `repoclue` on its own prints short help.
@@ -276,7 +290,7 @@ text and `repoclue` on its own prints short help.
 | `space` | read further down the preview, then back to the top |
 | `l` (or click a language) | show one language only; asks GitHub nothing |
 | `m` | load 30 more (`browse` only; GitHub stops at 1,000) |
-| `/` | change the search words (`browse` only); `esc` goes back |
+| `/` | search GitHub for something else; `esc` goes back |
 | `r` | try again after a problem |
 | `t` | next colours: Warm dark, Warm light, Paper, Ink |
 | `q` | quit (`ctrl+q` while typing) |
